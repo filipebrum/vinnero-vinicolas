@@ -31,24 +31,26 @@
     els.footerAdminLink = document.getElementById('footerAdminLink');
   }
 
+  function getRegionLabel(winery) {
+    if (winery && winery.wine_regions && winery.wine_regions.name) {
+      return winery.wine_regions.name;
+    }
+    return (winery && winery.region) || '';
+  }
+
+  function isWineryOpenForVisits(winery) {
+    var exp = winery && winery.experience_details;
+    if (exp && typeof exp.open_for_visits === 'boolean') {
+      return exp.open_for_visits;
+    }
+    return Boolean(winery && winery.accepts_visits);
+  }
+
   function extractUniqueGrapes(winery) {
-    var wines = Array.isArray(winery.winery_wines) ? winery.winery_wines : [];
-    var seen = {};
-    var grapes = [];
-    wines.forEach(function (wine) {
-      if (!wine || !wine.grape) return;
-      String(wine.grape)
-        .split(/[,;/]+/)
-        .forEach(function (part) {
-          var clean = part.trim();
-          var key = UI.normalizeText(clean);
-          if (clean && !seen[key]) {
-            seen[key] = true;
-            grapes.push(clean);
-          }
-        });
-    });
-    return grapes;
+    var fromWinery = UI.parseGrapes(winery && winery.grapes);
+    var wines = Array.isArray(winery && winery.winery_wines) ? winery.winery_wines : [];
+    var fromWines = wines.map(function (w) { return (w && w.grape) || ''; });
+    return UI.parseGrapes(fromWinery.concat(fromWines));
   }
 
   function planPriority(plan) {
@@ -61,7 +63,7 @@
     var byState = {};
     wineries.forEach(function (w) {
       var st = (w.state || '').trim().toUpperCase();
-      var reg = (w.region || '').trim();
+      var reg = getRegionLabel(w).trim();
       if (!st) return;
       if (!byState[st]) byState[st] = {};
       if (reg) byState[st][reg] = true;
@@ -95,8 +97,9 @@
   function filterWineries() {
     var q = UI.normalizeText(state.search);
     return state.wineries.filter(function (w) {
-      if (state.onlyVisits && !w.accepts_visits) return false;
+      if (state.onlyVisits && !isWineryOpenForVisits(w)) return false;
 
+      var regionName = getRegionLabel(w);
       if (state.locationFilter) {
         var parts = state.locationFilter.split('::');
         if (parts[0] === 'state' && (w.state || '').toUpperCase() !== parts[1]) {
@@ -104,7 +107,7 @@
         }
         if (
           parts[0] === 'region' &&
-          ((w.state || '').toUpperCase() !== parts[1] || (w.region || '') !== parts[2])
+          ((w.state || '').toUpperCase() !== parts[1] || regionName !== parts[2])
         ) {
           return false;
         }
@@ -113,7 +116,7 @@
       if (q) {
         var grapes = extractUniqueGrapes(w).join(' ');
         var haystack = UI.normalizeText(
-          [w.name, w.city, w.region, w.state, grapes].join(' ')
+          [w.name, w.city, regionName, w.state, w.profile_type, grapes].join(' ')
         );
         if (haystack.indexOf(q) === -1) return false;
       }
@@ -125,6 +128,8 @@
   function renderWineryCard(w) {
     var isPaid = UI.isPaidPlan(w.plan);
     var isEcosystem = w.plan === 'ecossistema';
+    var openVisits = isWineryOpenForVisits(w);
+    var regionName = getRegionLabel(w);
     var url = UI.getWineryUrl(w.slug);
     var cover = UI.isValidHttpUrl(w.cover_url) ? w.cover_url : UI.getFallbackCoverSvg(w.name);
     var logo = UI.isValidHttpUrl(w.logo_url) ? w.logo_url : UI.getFallbackLogoSvg(w.name);
@@ -147,7 +152,7 @@
         '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-vinnero-wineSoft text-vinnero-wine border border-vinnero-wine/15">Venda direta</span>'
       );
     }
-    if (w.accepts_visits) {
+    if (openVisits) {
       badges.push(
         '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-vinnero-mossSoft text-vinnero-moss">Visitação</span>'
       );
@@ -155,6 +160,10 @@
 
     var founderTag = w.is_founder
       ? '<span class="inline-flex items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-vinnero-terracotta">• Vinícola Fundadora</span>'
+      : '';
+
+    var profileLine = w.profile_type
+      ? '<p class="text-[11px] text-vinnero-muted/90 mt-1">' + UI.escapeHtml(w.profile_type) + '</p>'
       : '';
 
     var grapesHtml = '';
@@ -179,7 +188,9 @@
     return (
       '<a href="' +
       UI.escapeHtml(url) +
-      '" class="group flex flex-col overflow-hidden transition-all duration-200 ' +
+      '" data-winery-slug="' +
+      UI.escapeHtml(w.slug) +
+      '" class="group cursor-pointer flex flex-col overflow-hidden transition-all duration-200 ' +
       cardClasses +
       '">' +
         '<div class="relative h-44 bg-vinnero-sandLight overflow-hidden">' +
@@ -204,7 +215,7 @@
           '<div>' +
             '<div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-vinnero-moss font-medium">' +
               '<span>' +
-              UI.escapeHtml(w.region) +
+              UI.escapeHtml(regionName) +
               '</span>' +
               founderTag +
             '</div>' +
@@ -219,6 +230,7 @@
               UI.escapeHtml(w.state) +
               '</span>' +
             '</p>' +
+            profileLine +
           '</div>' +
           grapesHtml +
         '</div>' +
@@ -258,7 +270,7 @@
       var supabase = window.VinneroSupabase.getClient();
       var res = await supabase
         .from('wineries')
-        .select('id, slug, name, state, region, city, bio, logo_url, cover_url, plan, is_founder, accepts_visits, is_active, winery_wines(id, grape, type)')
+        .select('id, slug, name, state, region, city, bio, logo_url, cover_url, plan, is_founder, accepts_visits, is_active, profile_type, grapes, experience_details, wine_regions(name, state), winery_wines(id, grape, type)')
         .eq('is_active', true)
         .order('name', { ascending: true });
 
@@ -311,6 +323,17 @@
     els.clearFiltersBtn.addEventListener('click', resetFilters);
     els.emptyResetBtn.addEventListener('click', resetFilters);
     els.retryLoadBtn.addEventListener('click', loadWineries);
+
+    // Garantia explícita de navegação ao clicar no card da vinícola
+    els.grid.addEventListener('click', function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      var card = e.target.closest('a[data-winery-slug]');
+      if (!card) return;
+      var slug = card.getAttribute('data-winery-slug');
+      if (!slug) return;
+      e.preventDefault();
+      window.location.assign(UI.getWineryUrl(slug));
+    });
 
     if (els.brandHomeLink) els.brandHomeLink.href = UI.getDirectoryUrl();
     if (els.adminPortalLink) els.adminPortalLink.href = UI.getAdminUrl();
