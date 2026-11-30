@@ -1,11 +1,10 @@
 /* ==========================================================================
-   Vinnero Vinícolas — Página Pública da Vinícola (/vinicola/:slug)
-   Regras críticas:
-     * Abre SEMPRE travado em Modo Lista ('list') por padrão.
-     * Plano 'free': máx. 3 rótulos, sem preço, sem carrinho, aba B2B oculta,
-       Enoturismo apenas cidade/região (sem agendamento WhatsApp).
-     * Planos 'vitrine' / 'ecossistema': rótulos ilimitados, preço, carrinho
-       WhatsApp por vinícola, Enoturismo completo e aba B2B ativa.
+   Vinnero Vinícolas — Página Completa da Vinícola (/vinicola/:slug) — 4 Abas
+   Abas:
+     1. Vinhos (padrão, faixa de uvas, SEMPRE travado em Modo Lista + toggle Card)
+     2. Enoturismo & Visitação (checklist visual em 4 blocos lendo experience_details)
+     3. História & Terroir (A Vinícola + location_notes + A Região via wine_regions)
+     4. Para Restaurantes (B2B) — apenas planos pagos (vitrine / ecossistema)
    ========================================================================== */
 
 (function () {
@@ -41,22 +40,30 @@
     els.coverImg = document.getElementById('wineryCoverImg');
     els.logoImg = document.getElementById('wineryLogoImg');
     els.founderBadge = document.getElementById('founderBadge');
+    els.profileTypeBadge = document.getElementById('profileTypeBadge');
     els.directSaleHeaderBadge = document.getElementById('directSaleHeaderBadge');
     els.locationLine = document.getElementById('wineryLocationLine');
     els.nameHeading = document.getElementById('wineryNameHeading');
-    els.bioText = document.getElementById('wineryBioText');
+
+    els.ecosystemLinksRow = document.getElementById('ecosystemLinksRow');
+    els.customDomainBtn = document.getElementById('customDomainBtn');
+    els.ownRestaurantHeaderBtn = document.getElementById('ownRestaurantHeaderBtn');
 
     els.tabBtns = {
       wines: document.getElementById('tabBtn_wines'),
       tourism: document.getElementById('tabBtn_tourism'),
+      history: document.getElementById('tabBtn_history'),
       b2b: document.getElementById('tabBtn_b2b')
     };
     els.tabPanels = {
       wines: document.getElementById('tabPanel_wines'),
       tourism: document.getElementById('tabPanel_tourism'),
+      history: document.getElementById('tabPanel_history'),
       b2b: document.getElementById('tabPanel_b2b')
     };
 
+    els.wineryGrapesStrip = document.getElementById('wineryGrapesStrip');
+    els.wineryGrapesList = document.getElementById('wineryGrapesList');
     els.wineTypeFilters = document.getElementById('wineTypeFilters');
     els.wineCountHint = document.getElementById('wineCountHint');
     els.viewModeListBtn = document.getElementById('viewModeListBtn');
@@ -66,6 +73,7 @@
     els.winesEmpty = document.getElementById('winesEmpty');
 
     els.tourismContainer = document.getElementById('tourismContainer');
+    els.historyContainer = document.getElementById('historyContainer');
     els.b2bContainer = document.getElementById('b2bContainer');
 
     els.floatingCartBar = document.getElementById('floatingCartBar');
@@ -96,7 +104,7 @@
     if (querySlug && querySlug.trim()) return querySlug.trim();
 
     var path = window.location.pathname || '';
-    var match = path.match(/^\/vinicola\/([^/?#]+)\/?$/i);
+    var match = path.match(/\/vinicola\/([^/?#]+)\/?$/i);
     if (match && match[1] && match[1].toLowerCase() !== 'index.html') {
       try {
         return decodeURIComponent(match[1]);
@@ -104,11 +112,45 @@
         return match[1];
       }
     }
+
+    if (window.location.hash && window.location.hash.length > 1) {
+      return decodeURIComponent(window.location.hash.slice(1).trim());
+    }
     return '';
   }
 
   function isPaid() {
     return state.winery ? UI.isPaidPlan(state.winery.plan) : false;
+  }
+
+  function getRegionInfo() {
+    var w = state.winery || {};
+    var joined = w.wine_regions;
+    if (Array.isArray(joined)) joined = joined[0] || null;
+    return {
+      name: (joined && joined.name) || w.region || '',
+      state: (joined && joined.state) || w.state || '',
+      history: (joined && joined.history) || ''
+    };
+  }
+
+  function getExperienceDetails() {
+    var w = state.winery || {};
+    var raw = w.experience_details && typeof w.experience_details === 'object' ? w.experience_details : {};
+    var openForVisits =
+      typeof raw.open_for_visits === 'boolean' ? raw.open_for_visits : Boolean(w.accepts_visits);
+
+    return {
+      open_for_visits: openForVisits,
+      requires_reservation: Boolean(raw.requires_reservation),
+      has_tasting: Boolean(raw.has_tasting),
+      has_restaurant_lunch: Boolean(raw.has_restaurant_lunch),
+      direct_sales_onsite: Boolean(raw.direct_sales_onsite),
+      has_physical_store: Boolean(raw.has_physical_store),
+      has_souvenirs: Boolean(raw.has_souvenirs),
+      has_own_hotel: Boolean(raw.has_own_hotel),
+      recommended_stays: typeof raw.recommended_stays === 'string' ? raw.recommended_stays.trim() : ''
+    };
   }
 
   function getVisibleWinesForPlan() {
@@ -118,6 +160,13 @@
       return state.wines.slice(0, 3);
     }
     return state.wines;
+  }
+
+  function getWineryGrapesList() {
+    var explicit = UI.parseGrapes(state.winery && state.winery.grapes);
+    if (explicit.length > 0) return explicit;
+    var fromWines = state.wines.map(function (w) { return w.grape || ''; });
+    return UI.parseGrapes(fromWines);
   }
 
   /* ==================== CARRINHO POR VINÍCOLA (LOCALSTORAGE) ==================== */
@@ -133,7 +182,6 @@
       if (!raw) return;
       var parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') {
-        // Mantém apenas rótulos ativos e em estoque desta vinícola
         var validIds = {};
         state.wines.forEach(function (w) {
           if (w.in_stock) validIds[w.id] = true;
@@ -340,10 +388,11 @@
     window.open(waUrl, '_blank', 'noopener,noreferrer');
   }
 
-  /* ==================== RENDERIZAÇÃO DO CABEÇALHO E ABAS ==================== */
+  /* ==================== CABEÇALHO & ABAS ==================== */
   function renderHeader() {
     var w = state.winery;
     var paid = isPaid();
+    var region = getRegionInfo();
 
     document.title = w.name + ' — Vinnero Vinícolas';
 
@@ -356,15 +405,36 @@
     els.founderBadge.classList.toggle('hidden', !w.is_founder);
     els.directSaleHeaderBadge.classList.toggle('hidden', !paid);
 
-    els.locationLine.textContent = w.region + ' • ' + w.city + ', ' + w.state;
+    if (w.profile_type && w.profile_type.trim()) {
+      els.profileTypeBadge.textContent = w.profile_type.trim();
+      els.profileTypeBadge.classList.remove('hidden');
+    } else {
+      els.profileTypeBadge.classList.add('hidden');
+    }
+
+    els.locationLine.textContent =
+      (region.name ? region.name + ' • ' : '') + w.city + ', ' + w.state;
     els.nameHeading.textContent = w.name;
 
-    if (w.bio && w.bio.trim()) {
-      els.bioText.textContent = w.bio.trim();
-      els.bioText.classList.remove('hidden');
+    // Links sutis de Ecossistema Vinnero (apenas se preenchidos)
+    var hasDomain = UI.isValidHttpUrl(w.custom_domain);
+    var hasRestUrl = UI.isValidHttpUrl(w.own_restaurant_url);
+
+    if (hasDomain) {
+      els.customDomainBtn.href = w.custom_domain;
+      els.customDomainBtn.classList.remove('hidden');
     } else {
-      els.bioText.classList.add('hidden');
+      els.customDomainBtn.classList.add('hidden');
     }
+
+    if (hasRestUrl) {
+      els.ownRestaurantHeaderBtn.href = w.own_restaurant_url;
+      els.ownRestaurantHeaderBtn.classList.remove('hidden');
+    } else {
+      els.ownRestaurantHeaderBtn.classList.add('hidden');
+    }
+
+    els.ecosystemLinksRow.classList.toggle('hidden', !hasDomain && !hasRestUrl);
 
     // Aba B2B oculta para plano free
     els.tabBtns.b2b.classList.toggle('hidden', !paid);
@@ -375,14 +445,14 @@
     if (tab === 'b2b' && !isPaid()) tab = 'wines';
     state.activeTab = tab;
 
-    ['wines', 'tourism', 'b2b'].forEach(function (key) {
+    ['wines', 'tourism', 'history', 'b2b'].forEach(function (key) {
       var btn = els.tabBtns[key];
       var panel = els.tabPanels[key];
       if (!btn || !panel) return;
       var active = key === tab;
       btn.className = active
-        ? 'px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 border-vinnero-wine text-vinnero-wine whitespace-nowrap transition'
-        : 'px-4 py-3 text-xs sm:text-sm font-medium border-b-2 border-transparent text-vinnero-muted hover:text-vinnero-ink whitespace-nowrap transition';
+        ? 'px-3.5 sm:px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 border-vinnero-wine text-vinnero-wine whitespace-nowrap transition'
+        : 'px-3.5 sm:px-4 py-3 text-xs sm:text-sm font-medium border-b-2 border-transparent text-vinnero-muted hover:text-vinnero-ink whitespace-nowrap transition';
       if (key === 'b2b' && !isPaid()) {
         btn.classList.add('hidden');
       }
@@ -390,7 +460,25 @@
     });
   }
 
-  /* ==================== ABA VINHOS (MODO LISTA PADRÃO / MODO CARD) ==================== */
+  /* ==================== ABA 1: VINHOS (MODO LISTA PADRÃO / MODO CARD) ==================== */
+  function renderGrapesStrip() {
+    var grapes = getWineryGrapesList();
+    if (grapes.length === 0) {
+      els.wineryGrapesStrip.classList.add('hidden');
+      return;
+    }
+    els.wineryGrapesList.innerHTML = grapes
+      .map(function (g) {
+        return (
+          '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-vinnero-alabaster text-vinnero-ink border border-vinnero-sand">' +
+          UI.escapeHtml(g) +
+          '</span>'
+        );
+      })
+      .join('');
+    els.wineryGrapesStrip.classList.remove('hidden');
+  }
+
   function setViewMode(mode) {
     state.viewMode = mode === 'card' ? 'card' : 'list';
     if (state.viewMode === 'list') {
@@ -668,89 +756,262 @@
     document.body.style.overflow = '';
   }
 
-  /* ==================== ABA ENOTURISMO ==================== */
+  /* ==================== ABA 2: ENOTURISMO & VISITAÇÃO (CHECKLIST 4 BLOCOS) ==================== */
+  function renderStatusPill(status) {
+    // status: 'yes' | 'no' | 'reservation'
+    if (status === 'reservation') {
+      return (
+        '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-vinnero-terracottaSoft text-vinnero-terracotta border border-vinnero-terracotta/25">' +
+          '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>' +
+          '<span>Sob reserva</span>' +
+        '</span>'
+      );
+    }
+    if (status === 'yes') {
+      return (
+        '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-vinnero-mossSoft text-vinnero-moss border border-vinnero-moss/20">' +
+          '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>' +
+          '<span>Sim</span>' +
+        '</span>'
+      );
+    }
+    return (
+      '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-vinnero-sandLight text-vinnero-muted border border-vinnero-sand">' +
+        '<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>' +
+        '<span>Não</span>' +
+      '</span>'
+    );
+  }
+
+  function renderChecklistRow(label, status) {
+    return (
+      '<div class="flex items-center justify-between gap-3 py-2.5 border-b border-vinnero-sand/60 last:border-b-0">' +
+        '<span class="text-xs sm:text-sm text-vinnero-ink">' + UI.escapeHtml(label) + '</span>' +
+        renderStatusPill(status) +
+      '</div>'
+    );
+  }
+
   function renderTourism() {
     var w = state.winery;
     var paid = isPaid();
+    var exp = getExperienceDetails();
+    var region = getRegionInfo();
 
-    // Regra de negócio: plano 'free' exibe APENAS cidade/endereço (sem agendamento no WhatsApp)
-    if (!paid) {
-      els.tourismContainer.innerHTML =
-        '<div class="bg-vinnero-surface border border-vinnero-sand rounded-2xl p-5 sm:p-6 space-y-3">' +
+    var reservationStatus = !exp.open_for_visits
+      ? 'no'
+      : exp.requires_reservation
+      ? 'reservation'
+      : 'no';
+
+    // Cabeçalho de localização (exibido em todos os planos)
+    var locationHeader =
+      '<div class="bg-vinnero-surface border border-vinnero-sand rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
+        '<div>' +
           '<p class="text-[11px] uppercase tracking-[0.18em] text-vinnero-moss font-semibold">Localização</p>' +
-          '<h2 class="font-editorial text-xl font-semibold text-vinnero-wine">' +
+          '<h2 class="font-editorial text-xl font-semibold text-vinnero-wine mt-0.5">' +
             UI.escapeHtml(w.city) + ', ' + UI.escapeHtml(w.state) +
           '</h2>' +
-          '<p class="text-sm text-vinnero-muted">' +
-            'Região vitivinícola: <strong class="text-vinnero-ink font-medium">' + UI.escapeHtml(w.region) + '</strong>.' +
+          '<p class="text-xs sm:text-sm text-vinnero-muted mt-0.5">' +
+            UI.escapeHtml(region.name) +
           '</p>' +
-        '</div>';
-      return;
-    }
+        '</div>' +
+        (exp.open_for_visits
+          ? '<span class="inline-flex items-center self-start sm:self-center px-3 py-1 rounded-full text-xs font-semibold bg-vinnero-mossSoft text-vinnero-moss border border-vinnero-moss/20">Aberta para visitação</span>'
+          : '<span class="inline-flex items-center self-start sm:self-center px-3 py-1 rounded-full text-xs font-medium bg-vinnero-sandLight text-vinnero-muted border border-vinnero-sand">Fechada para visitação</span>') +
+      '</div>';
 
-    // Planos pagos (vitrine / ecossistema): experiência completa
-    var tourismPhone = UI.sanitizePhone(w.whatsapp_tourism || w.whatsapp_sales);
-    var visitMsg =
-      'Olá, ' + w.name + '! Vim pela Vinnero e gostaria de agendar uma visita de enoturismo.';
-    var visitWaUrl = tourismPhone ? UI.buildWhatsAppUrl(tourismPhone, visitMsg) : '';
+    // Bloco 1: Visitação
+    var blockVisitation =
+      '<div class="bg-vinnero-surface border border-vinnero-sand rounded-2xl p-5 shadow-sm">' +
+        '<div class="flex items-center gap-2 mb-3">' +
+          '<span class="w-7 h-7 rounded-lg bg-vinnero-mossSoft text-vinnero-moss flex items-center justify-center">' +
+            '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 22h8"/><path d="M7 10h10"/><path d="M12 15v7"/><path d="M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5Z"/></svg>' +
+          '</span>' +
+          '<h3 class="font-editorial text-base font-semibold text-vinnero-wine">Visitação</h3>' +
+        '</div>' +
+        '<div>' +
+          renderChecklistRow('Aberta ao público', exp.open_for_visits ? 'yes' : 'no') +
+          renderChecklistRow('Agendamento / Reserva', reservationStatus) +
+          renderChecklistRow('Oferece degustação', exp.has_tasting ? 'yes' : 'no') +
+        '</div>' +
+      '</div>';
 
-    var mapsBtn = UI.isValidHttpUrl(w.maps_url)
-      ? '<a href="' + UI.escapeHtml(w.maps_url) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-vinnero-sand bg-vinnero-alabaster hover:border-vinnero-moss text-vinnero-ink text-xs sm:text-sm font-semibold transition">' +
-          '<svg class="w-4 h-4 text-vinnero-moss" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>' +
-          '<span>Abrir no Google Maps</span>' +
-        '</a>'
-      : '';
+    // Bloco 2: Gastronomia
+    var restaurantCardBtn =
+      paid && UI.isValidHttpUrl(w.own_restaurant_url)
+        ? '<div class="mt-3 pt-3 border-t border-vinnero-sand/60">' +
+            '<a href="' + UI.escapeHtml(w.own_restaurant_url) + '" target="_blank" rel="noopener noreferrer" class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-vinnero-wineSoft hover:bg-vinnero-wine text-vinnero-wine hover:text-white border border-vinnero-wine/20 text-xs font-semibold transition">' +
+              '<span>Ver carta de vinhos do restaurante</span>' +
+              '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>' +
+            '</a>' +
+          '</div>'
+        : '';
 
-    var scheduleBtn =
-      w.accepts_visits && visitWaUrl
-        ? '<a href="' + UI.escapeHtml(visitWaUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-vinnero-moss hover:bg-vinnero-mossDark text-white text-xs sm:text-sm font-semibold shadow-sm transition">' +
-            '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2Zm5.78 13.99c-.24.68-1.41 1.3-1.95 1.38-.5.07-1.14.1-1.84-.12-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.27-5.06-4.47-.15-.2-1.21-1.61-1.21-3.07s.77-2.18 1.04-2.48c.27-.3.6-.37.8-.37.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.59.84 2.04.91 2.19.07.15.12.32.02.52-.1.2-.15.32-.3.5-.15.17-.31.39-.45.52-.15.15-.3.31-.13.61.17.3.77 1.27 1.65 2.06 1.14 1.01 2.09 1.33 2.39 1.48.3.15.47.12.65-.07.17-.2.75-.87.95-1.17.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.97.3.15.5.22.57.35.07.12.07.72-.17 1.4Z"/></svg>' +
-            '<span>Agendar visita pelo WhatsApp</span>' +
+    var blockGastronomy =
+      '<div class="bg-vinnero-surface border border-vinnero-sand rounded-2xl p-5 shadow-sm flex flex-col justify-between">' +
+        '<div>' +
+          '<div class="flex items-center gap-2 mb-3">' +
+            '<span class="w-7 h-7 rounded-lg bg-vinnero-wineSoft text-vinnero-wine flex items-center justify-center">' +
+              '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>' +
+            '</span>' +
+            '<h3 class="font-editorial text-base font-semibold text-vinnero-wine">Gastronomia</h3>' +
+          '</div>' +
+          renderChecklistRow('Almoço / Restaurante no local', exp.has_restaurant_lunch ? 'yes' : 'no') +
+        '</div>' +
+        restaurantCardBtn +
+      '</div>';
+
+    // Bloco 3: Loja & Compras no Local
+    var blockStore =
+      '<div class="bg-vinnero-surface border border-vinnero-sand rounded-2xl p-5 shadow-sm">' +
+        '<div class="flex items-center gap-2 mb-3">' +
+          '<span class="w-7 h-7 rounded-lg bg-vinnero-terracottaSoft text-vinnero-terracotta flex items-center justify-center">' +
+            '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>' +
+          '</span>' +
+          '<h3 class="font-editorial text-base font-semibold text-vinnero-wine">Loja &amp; Compras no Local</h3>' +
+        '</div>' +
+        '<div>' +
+          renderChecklistRow('Venda presencial', exp.direct_sales_onsite ? 'yes' : 'no') +
+          renderChecklistRow('Loja física', exp.has_physical_store ? 'yes' : 'no') +
+          renderChecklistRow('Souvenirs & acessórios', exp.has_souvenirs ? 'yes' : 'no') +
+        '</div>' +
+      '</div>';
+
+    // Bloco 4: Hospedagem & Apoio
+    var blockStay =
+      '<div class="bg-vinnero-surface border border-vinnero-sand rounded-2xl p-5 shadow-sm">' +
+        '<div class="flex items-center gap-2 mb-3">' +
+          '<span class="w-7 h-7 rounded-lg bg-vinnero-sandLight text-vinnero-moss flex items-center justify-center">' +
+            '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8"/><path d="M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4"/><path d="M12 4v6"/><path d="M2 18h20"/></svg>' +
+          '</span>' +
+          '<h3 class="font-editorial text-base font-semibold text-vinnero-wine">Hospedagem &amp; Apoio</h3>' +
+        '</div>' +
+        '<div>' +
+          renderChecklistRow('Hotel / pousada própria', exp.has_own_hotel ? 'yes' : 'no') +
+          (w.nearest_city
+            ? '<div class="py-2.5 border-b border-vinnero-sand/60">' +
+                '<span class="text-[11px] uppercase tracking-wider text-vinnero-muted font-semibold block">Cidade mais próxima</span>' +
+                '<span class="text-xs sm:text-sm font-medium text-vinnero-ink mt-0.5 block">' + UI.escapeHtml(w.nearest_city) + '</span>' +
+              '</div>'
+            : '') +
+          (exp.recommended_stays
+            ? '<div class="pt-2.5">' +
+                '<span class="text-[11px] uppercase tracking-wider text-vinnero-muted font-semibold block">Indicações de hospedagem</span>' +
+                '<p class="text-xs sm:text-sm text-vinnero-ink/90 mt-0.5 leading-relaxed">' + UI.escapeHtml(exp.recommended_stays) + '</p>' +
+              '</div>'
+            : '') +
+        '</div>' +
+      '</div>';
+
+    // Bloco de horários + botões de ação (APENAS planos pagos: vitrine / ecossistema)
+    var paidActionsBlock = '';
+    if (paid) {
+      var tourismPhone = UI.sanitizePhone(w.whatsapp_tourism || w.whatsapp_sales);
+      var visitMsg = 'Olá, ' + w.name + '! Vim pela Vinnero e gostaria de agendar uma visita de enoturismo.';
+      var visitWaUrl = tourismPhone ? UI.buildWhatsAppUrl(tourismPhone, visitMsg) : '';
+
+      var scheduleBtn =
+        exp.open_for_visits && visitWaUrl
+          ? '<a href="' + UI.escapeHtml(visitWaUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-vinnero-moss hover:bg-vinnero-mossDark text-white text-xs sm:text-sm font-semibold shadow-sm transition">' +
+              '<svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38c1.45.79 3.08 1.21 4.74 1.21 5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2Zm5.78 13.99c-.24.68-1.41 1.3-1.95 1.38-.5.07-1.14.1-1.84-.12-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.27-5.06-4.47-.15-.2-1.21-1.61-1.21-3.07s.77-2.18 1.04-2.48c.27-.3.6-.37.8-.37.2 0 .4 0 .57.01.18.01.43-.07.67.51.24.59.84 2.04.91 2.19.07.15.12.32.02.52-.1.2-.15.32-.3.5-.15.17-.31.39-.45.52-.15.15-.3.31-.13.61.17.3.77 1.27 1.65 2.06 1.14 1.01 2.09 1.33 2.39 1.48.3.15.47.12.65-.07.17-.2.75-.87.95-1.17.2-.3.4-.25.67-.15.27.1 1.73.82 2.03.97.3.15.5.22.57.35.07.12.07.72-.17 1.4Z"/></svg>' +
+              '<span>Agendar visita no WhatsApp</span>' +
+            '</a>'
+          : '';
+
+      var mapsBtn = UI.isValidHttpUrl(w.maps_url)
+        ? '<a href="' + UI.escapeHtml(w.maps_url) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl border border-vinnero-sand bg-vinnero-alabaster hover:border-vinnero-moss text-vinnero-ink text-xs sm:text-sm font-semibold transition">' +
+            '<svg class="w-4 h-4 text-vinnero-moss" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>' +
+            '<span>Abrir no Google Maps</span>' +
           '</a>'
         : '';
 
-    var visitStatusBadge = w.accepts_visits
-      ? '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-vinnero-mossSoft text-vinnero-moss">Aberta para visitação</span>'
-      : '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-medium bg-vinnero-sandLight text-vinnero-muted">Visitação indisponível no momento</span>';
-
-    els.tourismContainer.innerHTML =
-      '<div class="bg-vinnero-surface border border-vinnero-sand rounded-2xl p-5 sm:p-7 space-y-5 shadow-sm">' +
-        '<div class="flex flex-wrap items-center justify-between gap-2">' +
+      paidActionsBlock =
+        '<div class="bg-vinnero-surface border border-vinnero-sand rounded-2xl p-5 shadow-sm space-y-4">' +
           '<div>' +
-            '<p class="text-[11px] uppercase tracking-[0.18em] text-vinnero-moss font-semibold">Terroir &amp; Enoturismo</p>' +
-            '<h2 class="font-editorial text-xl sm:text-2xl font-semibold text-vinnero-wine mt-0.5">' +
-              UI.escapeHtml(w.region) +
-            '</h2>' +
-          '</div>' +
-          visitStatusBadge +
-        '</div>' +
-        (w.bio
-          ? '<p class="text-sm text-vinnero-ink/90 leading-relaxed">' + UI.escapeHtml(w.bio) + '</p>'
-          : '') +
-        '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-1">' +
-          '<div class="bg-vinnero-alabaster border border-vinnero-sand/80 rounded-xl p-4">' +
-            '<p class="text-[11px] uppercase tracking-wider text-vinnero-muted font-semibold">Endereço / Cidade</p>' +
-            '<p class="text-sm font-medium text-vinnero-ink mt-1">' +
-              UI.escapeHtml(w.city) + ' — ' + UI.escapeHtml(w.region) + ', ' + UI.escapeHtml(w.state) +
-            '</p>' +
-          '</div>' +
-          '<div class="bg-vinnero-alabaster border border-vinnero-sand/80 rounded-xl p-4">' +
             '<p class="text-[11px] uppercase tracking-wider text-vinnero-muted font-semibold">Horários de atendimento</p>' +
             '<p class="text-sm font-medium text-vinnero-ink mt-1">' +
-              UI.escapeHtml(w.tourism_hours || (w.accepts_visits ? 'Consulte disponibilidade via WhatsApp' : 'Não recebe visitantes')) +
+              UI.escapeHtml(w.tourism_hours || (exp.open_for_visits ? 'Consulte horários e disponibilidade pelo WhatsApp.' : 'Visitação indisponível no momento.')) +
             '</p>' +
           '</div>' +
+          (scheduleBtn || mapsBtn
+            ? '<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">' +
+                scheduleBtn +
+                mapsBtn +
+              '</div>'
+            : '') +
+        '</div>';
+    }
+
+    els.tourismContainer.innerHTML =
+      '<div class="space-y-4">' +
+        locationHeader +
+        '<div class="grid grid-cols-1 md:grid-cols-2 gap-4">' +
+          blockVisitation +
+          blockGastronomy +
+          blockStore +
+          blockStay +
         '</div>' +
-        (scheduleBtn || mapsBtn
-          ? '<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">' +
-              scheduleBtn +
-              mapsBtn +
-            '</div>'
-          : '') +
+        paidActionsBlock +
       '</div>';
   }
 
-  /* ==================== ABA PARA RESTAURANTES (B2B) ==================== */
+  /* ==================== ABA 3: HISTÓRIA & TERROIR ==================== */
+  function formatMultilineParagraphs(text) {
+    return String(text || '')
+      .trim()
+      .split(/\n+/)
+      .filter(function (p) { return p.trim().length > 0; })
+      .map(function (p) {
+        return '<p class="text-sm text-vinnero-ink/90 leading-relaxed">' + UI.escapeHtml(p.trim()) + '</p>';
+      })
+      .join('');
+  }
+
+  function renderHistory() {
+    var w = state.winery;
+    var region = getRegionInfo();
+
+    var wineryBlock =
+      '<article class="bg-vinnero-surface border border-vinnero-sand rounded-2xl p-5 sm:p-7 shadow-sm space-y-4">' +
+        '<div>' +
+          '<p class="text-[11px] uppercase tracking-[0.18em] text-vinnero-moss font-semibold">A Vinícola</p>' +
+          '<h2 class="font-editorial text-xl sm:text-2xl font-semibold text-vinnero-wine mt-0.5">' +
+            UI.escapeHtml(w.name) +
+          '</h2>' +
+        '</div>' +
+        (w.bio && w.bio.trim()
+          ? '<div class="space-y-3">' + formatMultilineParagraphs(w.bio) + '</div>'
+          : '<p class="text-sm text-vinnero-muted">História da vinícola em atualização.</p>') +
+        (w.location_notes && w.location_notes.trim()
+          ? '<div class="mt-4 p-4 rounded-xl bg-vinnero-mossSoft/60 border border-vinnero-moss/20 flex items-start gap-3">' +
+              '<svg class="w-4 h-4 text-vinnero-moss shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>' +
+              '<div>' +
+                '<p class="text-[11px] uppercase tracking-wider text-vinnero-moss font-semibold">Notas de localização &amp; vinhedos</p>' +
+                '<p class="text-xs sm:text-sm text-vinnero-ink/90 mt-1 leading-relaxed">' + UI.escapeHtml(w.location_notes.trim()) + '</p>' +
+              '</div>' +
+            '</div>'
+          : '') +
+      '</article>';
+
+    var regionBlock =
+      '<article class="bg-vinnero-surface border border-vinnero-sand rounded-2xl p-5 sm:p-7 shadow-sm space-y-4">' +
+        '<div>' +
+          '<p class="text-[11px] uppercase tracking-[0.18em] text-vinnero-terracotta font-semibold">A Região</p>' +
+          '<h2 class="font-editorial text-xl sm:text-2xl font-semibold text-vinnero-wine mt-0.5">' +
+            UI.escapeHtml(region.name || 'Terroir Brasileiro') +
+            (region.state ? ' <span class="text-base font-sans font-medium text-vinnero-muted">(' + UI.escapeHtml(region.state) + ')</span>' : '') +
+          '</h2>' +
+        '</div>' +
+        (region.history && region.history.trim()
+          ? '<div class="space-y-3">' + formatMultilineParagraphs(region.history) + '</div>'
+          : '<p class="text-sm text-vinnero-muted">Região vitivinícola de ' + UI.escapeHtml(region.name || w.city) + '.</p>') +
+      '</article>';
+
+    els.historyContainer.innerHTML = '<div class="space-y-4">' + wineryBlock + regionBlock + '</div>';
+  }
+
+  /* ==================== ABA 4: PARA RESTAURANTES (B2B) ==================== */
   function renderB2B() {
     if (!isPaid()) {
       els.b2bContainer.innerHTML = '';
@@ -822,7 +1083,7 @@
 
       var wineryRes = await supabase
         .from('wineries')
-        .select('*')
+        .select('*, wine_regions(id, name, state, history)')
         .eq('slug', state.slug)
         .eq('is_active', true)
         .maybeSingle();
@@ -860,12 +1121,14 @@
 
       loadCart();
       renderHeader();
+      renderGrapesStrip();
       renderWineTypeFilters();
 
       // Garante abertura SEMPRE travada no Modo Lista ('list') e aba Vinhos
       setViewMode('list');
       setActiveTab('wines');
       renderTourism();
+      renderHistory();
       renderB2B();
       renderFloatingCart();
 
