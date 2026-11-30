@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Painel da Vinícola — Vinnero Vinícolas</title>
+  <meta name="description" content="Gerencie o catálogo de vinhos, enoturismo e representantes comerciais da sua vinícola na Vinnero.">
+  <meta name="theme-color" content="#F9F6F0">
+
+  <!-- Favicon Vinnero -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='110' fill='%234A0D17'/%3E%3Cg stroke='%23F9F6F0' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M210 135 L258 135 L228 85 L168 76 Z' stroke-width='14'/%3E%3Cpath d='M258 135 C278 108, 308 96, 344 82' stroke-width='14'/%3E%3Ccircle cx='182' cy='224' r='42' stroke-width='14'/%3E%3Ccircle cx='312' cy='224' r='42' stroke-width='14'/%3E%3Ccircle cx='247' cy='236' r='40' stroke-width='14'/%3E%3Ccircle cx='214' cy='314' r='42' stroke-width='14'/%3E%3Ccircle cx='288' cy='314' r='42' stroke-width='14'/%3E%3Ccircle cx='251' cy='392' r='42' stroke-width='14'/%3E%3C/g%3E%3C/svg%3E">
+
+  <!-- Tipografia Oficial Vinnero -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@300;400;500;600;700&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/assets/js/theme.js"></script>
+  <link rel="stylesheet" href="/assets/css/wineries.css">
+</head>
+<body class="v-paper-bg text-vinnero-ink min-h-screen flex flex-col selection:bg-vinnero-wine selection:text-white">
+
+  <!-- ==================== HEADER ==================== -->
+  <header class="v-header sticky top-0 z-30 bg-vinnero-alabaster/95 backdrop-blur-md border-b border-vinnero-sand">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <a id="adminBrandLink" href="/vinicolas" class="flex items-center gap-2.5">
+        <span class="w-9 h-9 rounded-xl bg-vinnero-wine text-vinnero-alabaster flex items-center justify-center shrink-0 shadow-sm">
+          <svg class="w-5 h-5" viewBox="0 0 120 140" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M42 35 L58 35 L48 18 L26 15 Z" stroke-width="5"/>
+            <path d="M58 35 C65 26, 75 22, 88 17" stroke-width="5"/>
+            <circle cx="58" cy="38" r="3.2" fill="currentColor"/>
+            <circle cx="54" cy="51" r="3.2" fill="currentColor"/>
+            <path d="M58 38 L54 51" stroke-width="5"/>
+            <circle cx="34" cy="65" r="14" stroke-width="5"/>
+            <circle cx="76" cy="65" r="14" stroke-width="5"/>
+            <circle cx="55" cy="69" r="13.5" stroke-width="5"/>
+            <circle cx="44" cy="95" r="14" stroke-width="5"/>
+            <circle cx="68" cy="95" r="14" stroke-width="5"/>
+            <circle cx="56" cy="122" r="14" stroke-width="5"/>
+          </svg>
+        </span>
+        <span class="leading-none">
+          <span class="font-brand text-base font-bold tracking-[0.16em] text-vinnero-wine block">VINNERO</span>
+          <span class="text-[10px] uppercase tracking-[0.18em] text-vinnero-moss font-semibold block mt-0.5">Painel Vinícola</span>
+        </span>
+      </a>
+
+      <div class="flex items-center gap-2">
+        <a id="headerDirectoryLink" href="/vinicolas" class="px-3 py-1.5 rounded-full text-xs font-medium text-vinnero-muted hover:text-vinnero-wine border border-vinnero-sand bg-vinnero-surface/80 transition">
+          Diretório
+        </a>
+        <button id="signOutBtn" type="button" class="hidden px-3 py-1.5 rounded-full text-xs font-medium text-vinnero-wine border border-vinnero-wine/25 bg-vinnero-wineSoft hover:bg-vinnero-wine hover:text-white transition">
+          Sair
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== CARREGANDO SESSÃO ==================== -->
+  <div id="authCheckingView" class="flex-1 flex items-center justify-center p-6">
+    <div class="text-center space-y-2">
+      <div class="w-9 h-9 rounded-full border-2 border-vinnero-sand border-t-vinnero-wine animate-spin mx-auto"></div>
+      <p class="text-xs text-vinnero-muted">Verificando acesso...</p>
+    </div>
+  </div>
+
+  <!-- ==================== TELA DE LOGIN ==================== -->
+  <main id="loginView" class="hidden flex-1 flex items-center justify-center px-4 py-12">
+    <div class="w-full max-w-md bg-vinnero-surface border border-vinnero-sand rounded-3xl p-6 sm:p-8 shadow-sm">
+      <p class="text-[11px] uppercase tracking-[0.2em] text-vinnero-moss font-semibold">Área Restrita</p>
+      <h1 class="font-editorial text-2xl font-semibold text-vinnero-wine mt-1">Acesso da Vinícola</h1>
+      <p class="text-xs sm:text-sm text-vinnero-muted mt-1.5 leading-relaxed">
+        Entre com seu e-mail e senha cadastrados na Vinnero para gerenciar seus rótulos, enoturismo e representantes B2B.
+      </p>
+
+      <form id="loginForm" class="mt-6 space-y-4">
+        <div>
+          <label for="loginEmail" class="block text-xs font-semibold text-vinnero-ink mb-1">E-mail</label>
+          <input id="loginEmail" type="email" required autocomplete="email" placeholder="contato@suavinicola.com.br" class="w-full h-11 px-3.5 rounded-xl bg-vinnero-alabaster border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss transition">
+        </div>
+        <div>
+          <label for="loginPassword" class="block text-xs font-semibold text-vinnero-ink mb-1">Senha</label>
+          <input id="loginPassword" type="password" required autocomplete="current-password" placeholder="••••••••" class="w-full h-11 px-3.5 rounded-xl bg-vinnero-alabaster border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss transition">
+        </div>
+
+        <p id="loginErrorMsg" class="hidden text-xs text-vinnero-terracotta bg-vinnero-terracottaSoft border border-vinnero-terracotta/25 rounded-xl px-3.5 py-2.5"></p>
+
+        <button id="loginSubmitBtn" type="submit" class="w-full h-11 rounded-xl bg-vinnero-wine hover:bg-vinnero-wineDark text-white text-sm font-semibold shadow-sm transition disabled:opacity-60">
+          Entrar no painel
+        </button>
+      </form>
+    </div>
+  </main>
+
+  <!-- ==================== SEM VINÍCOLA VINCULADA ==================== -->
+  <main id="noWineryView" class="hidden flex-1 flex items-center justify-center px-4 py-12">
+    <div class="w-full max-w-lg bg-vinnero-surface border border-vinnero-sand rounded-3xl p-7 text-center shadow-sm space-y-4">
+      <p class="text-[11px] uppercase tracking-[0.2em] text-vinnero-terracotta font-semibold">Conta autenticada</p>
+      <h1 class="font-editorial text-2xl font-semibold text-vinnero-wine">Nenhuma vinícola vinculada</h1>
+      <p class="text-sm text-vinnero-muted leading-relaxed">
+        Sua conta (<strong id="noWineryEmail" class="text-vinnero-ink font-medium"></strong>) ainda não está vinculada a nenhuma vinícola nem listada como Super Admin.
+      </p>
+      <div class="bg-vinnero-alabaster border border-vinnero-sand rounded-xl p-3.5 text-left text-xs text-vinnero-muted space-y-1">
+        <p class="font-semibold text-vinnero-ink">Seu ID de usuário (UUID):</p>
+        <code id="noWineryUid" class="block break-all font-mono text-[11px] text-vinnero-wine"></code>
+      </div>
+      <p class="text-xs text-vinnero-muted">
+        Informe esse e-mail ou UUID ao time da Vinnero para ativar seu painel.
+      </p>
+    </div>
+  </main>
+
+  <!-- ==================== PAINEL ADMINISTRATIVO ==================== -->
+  <main id="adminAppView" class="hidden flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-5 sm:pt-7 pb-16 space-y-6">
+
+    <!-- Barra Super Admin ("Modo Chave na Mão") -->
+    <section id="superAdminBar" class="hidden bg-vinnero-moss text-vinnero-alabaster rounded-2xl p-3.5 sm:p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-vinnero-terracotta text-white shrink-0">
+          Super Admin
+        </span>
+        <label for="superAdminWinerySelect" class="sr-only">Selecionar vinícola</label>
+        <select id="superAdminWinerySelect" class="flex-1 sm:min-w-[260px] h-9 px-3 rounded-xl bg-white/15 border border-white/20 text-xs sm:text-sm text-white focus:outline-none focus:bg-vinnero-mossDark"></select>
+      </div>
+      <button id="openNewWineryModalBtn" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-vinnero-alabaster text-vinnero-moss text-xs font-semibold hover:bg-white transition shrink-0">
+        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        <span>Nova Vinícola</span>
+      </button>
+    </section>
+
+    <!-- Navegação de Abas do Painel -->
+    <nav aria-label="Abas do painel administrativo" class="border-b border-vinnero-sand flex items-center gap-1 sm:gap-2 overflow-x-auto no-scrollbar">
+      <button id="adminTabBtn_dashboard" type="button" data-admin-tab="dashboard" class="px-4 py-3 text-xs sm:text-sm font-semibold border-b-2 border-vinnero-wine text-vinnero-wine whitespace-nowrap transition">
+        Dashboard
+      </button>
+      <button id="adminTabBtn_wines" type="button" data-admin-tab="wines" class="px-4 py-3 text-xs sm:text-sm font-medium border-b-2 border-transparent text-vinnero-muted hover:text-vinnero-ink whitespace-nowrap transition">
+        Rótulos
+      </button>
+      <button id="adminTabBtn_profile" type="button" data-admin-tab="profile" class="px-4 py-3 text-xs sm:text-sm font-medium border-b-2 border-transparent text-vinnero-muted hover:text-vinnero-ink whitespace-nowrap transition">
+        Perfil &amp; Enoturismo
+      </button>
+      <button id="adminTabBtn_reps" type="button" data-admin-tab="reps" class="px-4 py-3 text-xs sm:text-sm font-medium border-b-2 border-transparent text-vinnero-muted hover:text-vinnero-ink whitespace-nowrap transition">
+        Representantes (B2B)
+      </button>
+    </nav>
+
+    <!-- ==================== ABA 1: DASHBOARD ==================== -->
+    <section id="adminPanel_dashboard" class="space-y-5">
+      <!-- Card Principal da Vinícola + Link Copiável -->
+      <div class="bg-vinnero-surface border border-vinnero-sand rounded-3xl p-5 sm:p-6 shadow-sm space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <div class="w-14 h-14 rounded-2xl bg-vinnero-alabaster border border-vinnero-sand p-1 overflow-hidden shrink-0 flex items-center justify-center">
+              <img id="dashLogoImg" src="" alt="" class="w-full h-full object-cover rounded-xl">
+            </div>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="dashPlanBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold"></span>
+                <span id="dashFounderBadge" class="hidden inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-vinnero-terracottaSoft text-vinnero-terracotta border border-vinnero-terracotta/25">
+                  ★ Vinícola Fundadora
+                </span>
+                <span id="dashInactiveBadge" class="hidden inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-vinnero-sandLight text-vinnero-muted">
+                  Oculta no diretório
+                </span>
+              </div>
+              <h1 id="dashWineryName" class="font-editorial text-xl sm:text-2xl font-semibold text-vinnero-wine mt-1 truncate"></h1>
+              <p id="dashWineryLocation" class="text-xs text-vinnero-muted"></p>
+            </div>
+          </div>
+
+          <a id="dashOpenPublicBtn" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-vinnero-wine hover:bg-vinnero-wineDark text-white text-xs font-semibold shadow-sm transition shrink-0">
+            <span>Abrir página pública</span>
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+          </a>
+        </div>
+
+        <!-- Link Copiável -->
+        <div class="bg-vinnero-alabaster border border-vinnero-sand rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="min-w-0">
+            <span class="text-[10px] uppercase tracking-[0.16em] text-vinnero-moss font-semibold block">Link da sua página na Vinnero</span>
+            <code id="dashPublicUrlText" class="text-xs sm:text-sm text-vinnero-ink font-mono break-all"></code>
+          </div>
+          <button id="copyPublicUrlBtn" type="button" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-vinnero-sand bg-vinnero-surface hover:border-vinnero-moss text-xs font-semibold text-vinnero-ink transition shrink-0">
+            <svg class="w-3.5 h-3.5 text-vinnero-moss" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span>Copiar link</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Resumo de Métricas -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="bg-vinnero-surface border border-vinnero-sand rounded-2xl p-4">
+          <p class="text-[11px] text-vinnero-muted font-medium">Rótulos cadastrados</p>
+          <p id="statTotalWines" class="font-editorial text-2xl font-semibold text-vinnero-wine mt-1">0</p>
+          <p id="statWinesQuotaHint" class="text-[11px] text-vinnero-muted mt-0.5"></p>
+        </div>
+        <div class="bg-vinnero-surface border border-vinnero-sand rounded-2xl p-4">
+          <p class="text-[11px] text-vinnero-muted font-medium">Em estoque</p>
+          <p id="statInStockWines" class="font-editorial text-2xl font-semibold text-vinnero-moss mt-1">0</p>
+          <p id="statOutOfStockHint" class="text-[11px] text-vinnero-muted mt-0.5"></p>
+        </div>
+        <div class="bg-vinnero-surface border border-vinnero-sand rounded-2xl p-4">
+          <p class="text-[11px] text-vinnero-muted font-medium">Enoturismo</p>
+          <p id="statTourismStatus" class="text-base font-semibold text-vinnero-ink mt-2">—</p>
+          <p id="statTourismHint" class="text-[11px] text-vinnero-muted mt-0.5"></p>
+        </div>
+        <div class="bg-vinnero-surface border border-vinnero-sand rounded-2xl p-4">
+          <p class="text-[11px] text-vinnero-muted font-medium">Representantes B2B</p>
+          <p id="statRepsCount" class="font-editorial text-2xl font-semibold text-vinnero-ink mt-1">0</p>
+          <p id="statRepsHint" class="text-[11px] text-vinnero-muted mt-0.5"></p>
+        </div>
+      </div>
+
+      <!-- Atalhos de Edição -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <button type="button" data-goto-tab="wines" class="text-left bg-vinnero-surface border border-vinnero-sand hover:border-vinnero-wine/40 rounded-2xl p-5 transition group shadow-sm">
+          <p class="text-[11px] uppercase tracking-[0.16em] text-vinnero-moss font-semibold">Catálogo</p>
+          <h2 class="font-editorial text-lg font-semibold text-vinnero-wine mt-1 group-hover:underline">Gerenciar Rótulos</h2>
+          <p class="text-xs text-vinnero-muted mt-1 leading-relaxed">Cadastre vinhos, atualize safras, preços, fotos e alterne estoque em um toque.</p>
+        </button>
+
+        <button type="button" data-goto-tab="profile" class="text-left bg-vinnero-surface border border-vinnero-sand hover:border-vinnero-wine/40 rounded-2xl p-5 transition group shadow-sm">
+          <p class="text-[11px] uppercase tracking-[0.16em] text-vinnero-moss font-semibold">Institucional</p>
+          <h2 class="font-editorial text-lg font-semibold text-vinnero-wine mt-1 group-hover:underline">Perfil &amp; Enoturismo</h2>
+          <p class="text-xs text-vinnero-muted mt-1 leading-relaxed">Edite capa, logo, história, WhatsApp de vendas, horários e Google Maps.</p>
+        </button>
+
+        <button type="button" data-goto-tab="reps" class="text-left bg-vinnero-surface border border-vinnero-sand hover:border-vinnero-wine/40 rounded-2xl p-5 transition group shadow-sm">
+          <p class="text-[11px] uppercase tracking-[0.16em] text-vinnero-moss font-semibold">On-Trade</p>
+          <h2 class="font-editorial text-lg font-semibold text-vinnero-wine mt-1 group-hover:underline">Representantes B2B</h2>
+          <p class="text-xs text-vinnero-muted mt-1 leading-relaxed">Cadastre os contatos comerciais por região para restaurantes e lojas.</p>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 2: GESTÃO DE RÓTULOS ==================== -->
+    <section id="adminPanel_wines" class="hidden space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="font-editorial text-xl font-semibold text-vinnero-wine">Gestão de Rótulos</h2>
+          <p id="winesPanelSubtitle" class="text-xs text-vinnero-muted mt-0.5"></p>
+        </div>
+        <button id="openNewWineModalBtn" type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-vinnero-wine hover:bg-vinnero-wineDark text-white text-xs font-semibold shadow-sm transition disabled:opacity-45 disabled:cursor-not-allowed">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>Novo Rótulo</span>
+        </button>
+      </div>
+
+      <!-- Aviso de Limite do Plano Free (3 rótulos) -->
+      <div id="freeWineLimitBanner" class="hidden bg-vinnero-terracottaSoft border border-vinnero-terracotta/35 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="space-y-1">
+          <p class="text-xs font-bold uppercase tracking-wider text-vinnero-terracotta">Limite do Plano Presença (Free) atingido</p>
+          <p class="text-xs sm:text-sm text-vinnero-ink leading-relaxed">
+            Seu plano atual permite cadastrar até <strong>3 rótulos</strong>. Faça upgrade para o <strong>Plano Vitrine</strong> ou <strong>Ecossistema</strong> para liberar rótulos ilimitados, preços visíveis, carrinho de pedidos no WhatsApp, enoturismo completo e área B2B para restaurantes.
+          </p>
+        </div>
+        <a href="https://wa.me/5531999999999?text=Ol%C3%A1!%20Quero%20fazer%20upgrade%20da%20minha%20vin%C3%ADcola%20na%20Vinnero." target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-vinnero-terracotta hover:opacity-90 text-white text-xs font-semibold shrink-0 transition">
+          Solicitar upgrade
+        </a>
+      </div>
+
+      <!-- Lista de Rótulos -->
+      <div id="adminWinesList" class="space-y-2.5"></div>
+
+      <!-- Estado vazio -->
+      <div id="adminWinesEmpty" class="hidden bg-vinnero-surface border border-vinnero-sand rounded-2xl p-8 text-center">
+        <p class="text-sm font-medium text-vinnero-ink">Nenhum rótulo cadastrado ainda.</p>
+        <p class="text-xs text-vinnero-muted mt-1">Clique em "Novo Rótulo" para adicionar o primeiro vinho da vinícola.</p>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 3: PERFIL & ENOTURISMO ==================== -->
+    <section id="adminPanel_profile" class="hidden">
+      <form id="profileForm" class="space-y-5">
+
+        <!-- Seção 1: Identidade & Imagens -->
+        <div class="bg-vinnero-surface border border-vinnero-sand rounded-3xl p-5 sm:p-6 shadow-sm space-y-5">
+          <div>
+            <p class="text-[11px] uppercase tracking-[0.18em] text-vinnero-moss font-semibold">Identidade</p>
+            <h2 class="font-editorial text-xl font-semibold text-vinnero-wine mt-0.5">Perfil da Vinícola</h2>
+          </div>
+
+          <!-- Upload Logo e Capa -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <!-- Logo -->
+            <div class="bg-vinnero-alabaster border border-vinnero-sand rounded-2xl p-4 space-y-3">
+              <div class="flex items-center gap-3">
+                <div class="w-14 h-14 rounded-xl bg-vinnero-surface border border-vinnero-sand p-1 overflow-hidden shrink-0">
+                  <img id="profileLogoPreview" src="" alt="Preview logo" class="w-full h-full object-cover rounded-lg">
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p class="text-xs font-semibold text-vinnero-ink">Logo da vinícola</p>
+                  <p class="text-[11px] text-vinnero-muted">JPG, PNG ou WebP (otimizado automaticamente)</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-vinnero-surface border border-vinnero-sand hover:border-vinnero-moss text-xs font-semibold text-vinnero-ink cursor-pointer transition">
+                  <span>Enviar logo</span>
+                  <input id="profileLogoFile" type="file" accept="image/jpeg,image/png,image/webp,image/svg+xml" class="hidden">
+                </label>
+                <span id="logoUploadStatus" class="text-[11px] text-vinnero-muted"></span>
+              </div>
+              <input id="profileLogoUrl" type="url" placeholder="Ou cole a URL da logo (https://...)" class="w-full h-9 px-3 rounded-lg bg-vinnero-surface border border-vinnero-sand text-xs text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+            </div>
+
+            <!-- Capa -->
+            <div class="bg-vinnero-alabaster border border-vinnero-sand rounded-2xl p-4 space-y-3">
+              <div class="flex items-center gap-3">
+                <div class="w-20 h-14 rounded-xl bg-vinnero-surface border border-vinnero-sand overflow-hidden shrink-0">
+                  <img id="profileCoverPreview" src="" alt="Preview capa" class="w-full h-full object-cover">
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p class="text-xs font-semibold text-vinnero-ink">Foto de capa</p>
+                  <p class="text-[11px] text-vinnero-muted">Vinhedo, adega ou fachada (formato horizontal)</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <label class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-vinnero-surface border border-vinnero-sand hover:border-vinnero-moss text-xs font-semibold text-vinnero-ink cursor-pointer transition">
+                  <span>Enviar capa</span>
+                  <input id="profileCoverFile" type="file" accept="image/jpeg,image/png,image/webp" class="hidden">
+                </label>
+                <span id="coverUploadStatus" class="text-[11px] text-vinnero-muted"></span>
+              </div>
+              <input id="profileCoverUrl" type="url" placeholder="Ou cole a URL da capa (https://...)" class="w-full h-9 px-3 rounded-lg bg-vinnero-surface border border-vinnero-sand text-xs text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+            </div>
+          </div>
+
+          <!-- Campos principais -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="profileName" class="block text-xs font-semibold text-vinnero-ink mb-1">Nome da Vinícola *</label>
+              <input id="profileName" type="text" required class="w-full h-11 px-3.5 rounded-xl bg-vinnero-alabaster border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+            </div>
+            <div>
+              <label for="profileSlug" class="block text-xs font-semibold text-vinnero-ink mb-1">Slug da URL *</label>
+              <div class="flex items-center h-11 rounded-xl bg-vinnero-alabaster border border-vinnero-sand overflow-hidden focus-within:border-vinnero-moss">
+                <span class="px-3 text-xs text-vinnero-muted border-r border-vinnero-sand bg-vinnero-sandLight/60 h-full flex items-center">/vinicola/</span>
+                <input id="profileSlug" type="text" required pattern="[a-z0-9-]+" title="Use apenas letras minúsculas, números e hífens" class="flex-1 h-full px-3 bg-transparent text-sm text-vinnero-ink font-mono focus:outline-none">
+              </div>
+            </div>
+            <div>
+              <label for="profileState" class="block text-xs font-semibold text-vinnero-ink mb-1">Estado (UF) *</label>
+              <input id="profileState" type="text" required maxlength="2" placeholder="RS" class="w-full h-11 px-3.5 rounded-xl bg-vinnero-alabaster border border-vinnero-sand text-sm uppercase text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+            </div>
+            <div>
+              <label for="profileRegion" class="block text-xs font-semibold text-vinnero-ink mb-1">Região Vitivinícola *</label>
+              <input id="profileRegion" type="text" required placeholder="Vale dos Vinhedos" class="w-full h-11 px-3.5 rounded-xl bg-vinnero-alabaster border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+            </div>
+            <div>
+              <label for="profileCity" class="block text-xs font-semibold text-vinnero-ink mb-1">Cidade *</label>
+              <input id="profileCity" type="text" required placeholder="Bento Gonçalves" class="w-full h-11 px-3.5 rounded-xl bg-vinnero-alabaster border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+            </div>
+            <div>
+              <label for="profileWhatsappSales" class="block text-xs font-semibold text-vinnero-ink mb-1">WhatsApp de Vendas (com DDI/DDD)</label>
+              <input id="profileWhatsappSales" type="text" placeholder="5554999990001" class="w-full h-11 px-3.5 rounded-xl bg-vinnero-alabaster border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+            </div>
+          </div>
+
+          <div>
+            <label for="profileBio" class="block text-xs font-semibold text-vinnero-ink mb-1">História / Bio curta</label>
+            <textarea id="profileBio" rows="3" placeholder="Conte brevemente sobre o terroir, a família e o estilo dos vinhos..." class="w-full p-3.5 rounded-xl bg-vinnero-alabaster border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss"></textarea>
+          </div>
+        </div>
+
+        <!-- Seção 2: Enoturismo -->
+        <div class="bg-vinnero-surface border border-vinnero-sand rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <p class="text-[11px] uppercase tracking-[0.18em] text-vinnero-moss font-semibold">Visitação</p>
+              <h2 class="font-editorial text-xl font-semibold text-vinnero-wine mt-0.5">Enoturismo</h2>
+            </div>
+
+            <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+              <span class="text-xs font-semibold text-vinnero-ink">Aberta para visitação</span>
+              <span class="relative inline-flex items-center">
+                <input id="profileAcceptsVisits" type="checkbox" class="sr-only peer">
+                <span class="w-10 h-5 bg-vinnero-sandDark/70 rounded-full peer peer-checked:bg-vinnero-moss transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-4 after:h-4 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-5"></span>
+              </span>
+            </label>
+          </div>
+
+          <p id="freeTourismNote" class="hidden text-xs text-vinnero-muted bg-vinnero-sandLight/80 border border-vinnero-sand rounded-xl px-3.5 py-2.5">
+            No Plano Presença (Free), a página pública exibe apenas cidade/região. Horários, Google Maps e agendamento pelo WhatsApp são exibidos nos planos Vitrine e Ecossistema.
+          </p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="profileWhatsappTourism" class="block text-xs font-semibold text-vinnero-ink mb-1">WhatsApp de Enoturismo</label>
+              <input id="profileWhatsappTourism" type="text" placeholder="5554999990002" class="w-full h-11 px-3.5 rounded-xl bg-vinnero-alabaster border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+            </div>
+            <div>
+              <label for="profileMapsUrl" class="block text-xs font-semibold text-vinnero-ink mb-1">Link do Google Maps</label>
+              <input id="profileMapsUrl" type="url" placeholder="https://maps.google.com/?q=..." class="w-full h-11 px-3.5 rounded-xl bg-vinnero-alabaster border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+            </div>
+          </div>
+
+          <div>
+            <label for="profileTourismHours" class="block text-xs font-semibold text-vinnero-ink mb-1">Horários de visitação</label>
+            <input id="profileTourismHours" type="text" placeholder="Ex.: Terça a Domingo, das 10h às 17h30" class="w-full h-11 px-3.5 rounded-xl bg-vinnero-alabaster border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+          </div>
+        </div>
+
+        <!-- Seção 3: Controles Vinnero (Apenas Super Admin) -->
+        <div id="superAdminProfileSection" class="hidden bg-vinnero-mossSoft/60 border border-vinnero-moss/25 rounded-3xl p-5 sm:p-6 space-y-4">
+          <div>
+            <p class="text-[11px] uppercase tracking-[0.18em] text-vinnero-moss font-semibold">Administração Vinnero</p>
+            <h2 class="font-editorial text-lg font-semibold text-vinnero-wine mt-0.5">Plano, Selo e Propriedade</h2>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="profilePlan" class="block text-xs font-semibold text-vinnero-ink mb-1">Plano da Vinícola</label>
+              <select id="profilePlan" class="w-full h-11 px-3.5 rounded-xl bg-vinnero-surface border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+                <option value="free">Plano Presença (free)</option>
+                <option value="vitrine">Plano Vitrine (vitrine)</option>
+                <option value="ecossistema">Plano Ecossistema (ecossistema)</option>
+              </select>
+            </div>
+            <div>
+              <label for="profileOwnerId" class="block text-xs font-semibold text-vinnero-ink mb-1">UUID do Dono (auth.users — opcional)</label>
+              <input id="profileOwnerId" type="text" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" class="w-full h-11 px-3.5 rounded-xl bg-vinnero-surface border border-vinnero-sand text-xs font-mono text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-6 pt-1">
+            <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-vinnero-ink">
+              <input id="profileIsFounder" type="checkbox" class="w-4 h-4 accent-vinnero-terracotta rounded">
+              <span>Selo "Vinícola Fundadora"</span>
+            </label>
+            <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-vinnero-ink">
+              <input id="profileIsActive" type="checkbox" class="w-4 h-4 accent-vinnero-moss rounded">
+              <span>Visível no diretório público (is_active)</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Botão Salvar Perfil -->
+        <div class="flex justify-end">
+          <button id="saveProfileBtn" type="submit" class="px-6 py-3 rounded-xl bg-vinnero-wine hover:bg-vinnero-wineDark text-white text-sm font-semibold shadow-sm transition disabled:opacity-60">
+            Salvar alterações
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ==================== ABA 4: REPRESENTANTES COMERCIAIS (B2B) ==================== -->
+    <section id="adminPanel_reps" class="hidden space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="font-editorial text-xl font-semibold text-vinnero-wine">Representantes Comerciais (B2B)</h2>
+          <p class="text-xs text-vinnero-muted mt-0.5">Contatos exibidos na aba "Para Restaurantes" da sua página pública.</p>
+        </div>
+        <button id="openNewRepModalBtn" type="button" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-vinnero-moss hover:bg-vinnero-mossDark text-white text-xs font-semibold shadow-sm transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>Novo Representante</span>
+        </button>
+      </div>
+
+      <div id="freeRepsNote" class="hidden bg-vinnero-sandLight/80 border border-vinnero-sand rounded-2xl p-4 text-xs text-vinnero-muted">
+        Você já pode deixar seus representantes cadastrados aqui, mas a aba <strong>"Para Restaurantes (B2B)"</strong> só fica visível ao público nos planos <strong>Vitrine</strong> e <strong>Ecossistema</strong>.
+      </div>
+
+      <div id="adminRepsList" class="space-y-2.5"></div>
+
+      <div id="adminRepsEmpty" class="hidden bg-vinnero-surface border border-vinnero-sand rounded-2xl p-8 text-center">
+        <p class="text-sm font-medium text-vinnero-ink">Nenhum representante cadastrado.</p>
+        <p class="text-xs text-vinnero-muted mt-1">Adicione os responsáveis comerciais para conectar sua vinícola a restaurantes e lojas.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MODAL: CRIAR / EDITAR RÓTULO ==================== -->
+  <div id="wineModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="wineModalTitle">
+    <div id="wineModalBackdrop" class="fixed inset-0 bg-black/55 backdrop-blur-sm"></div>
+    <div class="relative z-10 w-full sm:max-w-lg max-h-[92vh] bg-vinnero-alabaster border border-vinnero-sand rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-5 py-4 bg-vinnero-surface border-b border-vinnero-sand flex items-center justify-between">
+        <h3 id="wineModalTitle" class="font-editorial text-lg font-semibold text-vinnero-wine">Novo Rótulo</h3>
+        <button id="closeWineModalBtn" type="button" class="w-8 h-8 rounded-full bg-vinnero-sandLight text-vinnero-muted hover:text-vinnero-ink flex items-center justify-center" aria-label="Fechar">✕</button>
+      </div>
+
+      <form id="wineForm" class="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+        <input id="wineIdInput" type="hidden">
+
+        <div>
+          <label for="wineNameInput" class="block text-xs font-semibold text-vinnero-ink mb-1">Nome do rótulo *</label>
+          <input id="wineNameInput" type="text" required placeholder="Ex.: Altavista Gran Reserva Merlot" class="w-full h-11 px-3.5 rounded-xl bg-vinnero-surface border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="wineTypeInput" class="block text-xs font-semibold text-vinnero-ink mb-1">Tipo *</label>
+            <select id="wineTypeInput" required class="w-full h-11 px-3 rounded-xl bg-vinnero-surface border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+              <option value="Tinto">Tinto</option>
+              <option value="Branco">Branco</option>
+              <option value="Rosé">Rosé</option>
+              <option value="Espumante">Espumante</option>
+              <option value="Sobremesa">Sobremesa</option>
+            </select>
+          </div>
+          <div>
+            <label for="wineVintageInput" class="block text-xs font-semibold text-vinnero-ink mb-1">Safra</label>
+            <input id="wineVintageInput" type="text" placeholder="2022 ou N/V" class="w-full h-11 px-3.5 rounded-xl bg-vinnero-surface border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="wineGrapeInput" class="block text-xs font-semibold text-vinnero-ink mb-1">Uva(s) *</label>
+            <input id="wineGrapeInput" type="text" required placeholder="Ex.: Merlot, Cabernet Franc" class="w-full h-11 px-3.5 rounded-xl bg-vinnero-surface border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+          </div>
+          <div>
+            <label for="winePriceInput" class="block text-xs font-semibold text-vinnero-ink mb-1">Preço (R$)</label>
+            <input id="winePriceInput" type="number" step="0.01" min="0" placeholder="168.00" class="w-full h-11 px-3.5 rounded-xl bg-vinnero-surface border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+          </div>
+        </div>
+
+        <div>
+          <label for="wineNotesInput" class="block text-xs font-semibold text-vinnero-ink mb-1">Notas de degustação</label>
+          <textarea id="wineNotesInput" rows="3" placeholder="Aromas, paladar, estágio em barrica e harmonização..." class="w-full p-3.5 rounded-xl bg-vinnero-surface border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss"></textarea>
+        </div>
+
+        <!-- Upload de imagem do rótulo -->
+        <div class="bg-vinnero-surface border border-vinnero-sand rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center gap-3">
+            <img id="wineImagePreview" src="" alt="" class="w-12 h-14 rounded-lg object-cover bg-vinnero-sandLight border border-vinnero-sand shrink-0">
+            <div class="flex-1 min-w-0">
+              <p class="text-xs font-semibold text-vinnero-ink">Foto do rótulo / garrafa</p>
+              <div class="flex items-center gap-2 mt-1.5">
+                <label class="inline-flex items-center px-3 py-1.5 rounded-lg bg-vinnero-alabaster border border-vinnero-sand hover:border-vinnero-moss text-[11px] font-semibold text-vinnero-ink cursor-pointer transition">
+                  <span>Enviar foto</span>
+                  <input id="wineImageFile" type="file" accept="image/jpeg,image/png,image/webp" class="hidden">
+                </label>
+                <span id="wineUploadStatus" class="text-[11px] text-vinnero-muted"></span>
+              </div>
+            </div>
+          </div>
+          <input id="wineImageUrlInput" type="url" placeholder="Ou cole a URL da imagem (https://...)" class="w-full h-9 px-3 rounded-lg bg-vinnero-alabaster border border-vinnero-sand text-xs text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+        </div>
+
+        <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+          <input id="wineInStockInput" type="checkbox" checked class="w-4 h-4 accent-vinnero-moss rounded">
+          <span class="text-xs font-semibold text-vinnero-ink">Disponível em estoque</span>
+        </label>
+
+        <div class="pt-2 flex items-center justify-end gap-2.5">
+          <button id="cancelWineModalBtn" type="button" class="px-4 py-2.5 rounded-xl border border-vinnero-sand text-xs font-medium text-vinnero-muted hover:text-vinnero-ink transition">
+            Cancelar
+          </button>
+          <button id="saveWineBtn" type="submit" class="px-5 py-2.5 rounded-xl bg-vinnero-wine hover:bg-vinnero-wineDark text-white text-xs font-semibold shadow-sm transition disabled:opacity-60">
+            Salvar rótulo
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: CRIAR / EDITAR REPRESENTANTE B2B ==================== -->
+  <div id="repModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="repModalTitle">
+    <div id="repModalBackdrop" class="fixed inset-0 bg-black/55 backdrop-blur-sm"></div>
+    <div class="relative z-10 w-full sm:max-w-md bg-vinnero-alabaster border border-vinnero-sand rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 bg-vinnero-surface border-b border-vinnero-sand flex items-center justify-between">
+        <h3 id="repModalTitle" class="font-editorial text-lg font-semibold text-vinnero-wine">Novo Representante</h3>
+        <button id="closeRepModalBtn" type="button" class="w-8 h-8 rounded-full bg-vinnero-sandLight text-vinnero-muted hover:text-vinnero-ink flex items-center justify-center" aria-label="Fechar">✕</button>
+      </div>
+
+      <form id="repForm" class="px-5 py-4 space-y-4">
+        <input id="repIdInput" type="hidden">
+        <div>
+          <label for="repNameInput" class="block text-xs font-semibold text-vinnero-ink mb-1">Nome do representante *</label>
+          <input id="repNameInput" type="text" required placeholder="Ex.: Marina Bellini" class="w-full h-11 px-3.5 rounded-xl bg-vinnero-surface border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+        </div>
+        <div>
+          <label for="repRegionInput" class="block text-xs font-semibold text-vinnero-ink mb-1">Região atendida *</label>
+          <input id="repRegionInput" type="text" required placeholder="Ex.: São Paulo e Região Sul" class="w-full h-11 px-3.5 rounded-xl bg-vinnero-surface border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+        </div>
+        <div>
+          <label for="repWhatsappInput" class="block text-xs font-semibold text-vinnero-ink mb-1">WhatsApp (com DDI/DDD) *</label>
+          <input id="repWhatsappInput" type="text" required placeholder="5511999991101" class="w-full h-11 px-3.5 rounded-xl bg-vinnero-surface border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+        </div>
+        <div>
+          <label for="repEmailInput" class="block text-xs font-semibold text-vinnero-ink mb-1">E-mail (opcional)</label>
+          <input id="repEmailInput" type="email" placeholder="comercial@vinicola.com.br" class="w-full h-11 px-3.5 rounded-xl bg-vinnero-surface border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2.5">
+          <button id="cancelRepModalBtn" type="button" class="px-4 py-2.5 rounded-xl border border-vinnero-sand text-xs font-medium text-vinnero-muted hover:text-vinnero-ink transition">
+            Cancelar
+          </button>
+          <button id="saveRepBtn" type="submit" class="px-5 py-2.5 rounded-xl bg-vinnero-moss hover:bg-vinnero-mossDark text-white text-xs font-semibold shadow-sm transition disabled:opacity-60">
+            Salvar representante
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL SUPER ADMIN: NOVA VINÍCOLA ==================== -->
+  <div id="newWineryModal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby="newWineryModalTitle">
+    <div id="newWineryBackdrop" class="fixed inset-0 bg-black/55 backdrop-blur-sm"></div>
+    <div class="relative z-10 w-full sm:max-w-lg bg-vinnero-alabaster border border-vinnero-sand rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 bg-vinnero-surface border-b border-vinnero-sand flex items-center justify-between">
+        <h3 id="newWineryModalTitle" class="font-editorial text-lg font-semibold text-vinnero-wine">Cadastrar Nova Vinícola</h3>
+        <button id="closeNewWineryBtn" type="button" class="w-8 h-8 rounded-full bg-vinnero-sandLight text-vinnero-muted hover:text-vinnero-ink flex items-center justify-center" aria-label="Fechar">✕</button>
+      </div>
+
+      <form id="newWineryForm" class="px-5 py-4 space-y-3.5">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="newWineryName" class="block text-xs font-semibold text-vinnero-ink mb-1">Nome *</label>
+            <input id="newWineryName" type="text" required placeholder="Vinícola Exemplo" class="w-full h-11 px-3.5 rounded-xl bg-vinnero-surface border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+          </div>
+          <div>
+            <label for="newWinerySlug" class="block text-xs font-semibold text-vinnero-ink mb-1">Slug *</label>
+            <input id="newWinerySlug" type="text" required pattern="[a-z0-9-]+" placeholder="vinicola-exemplo" class="w-full h-11 px-3.5 rounded-xl bg-vinnero-surface border border-vinnero-sand text-sm font-mono text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+          </div>
+          <div>
+            <label for="newWineryState" class="block text-xs font-semibold text-vinnero-ink mb-1">UF *</label>
+            <input id="newWineryState" type="text" required maxlength="2" placeholder="RS" class="w-full h-11 px-3.5 rounded-xl bg-vinnero-surface border border-vinnero-sand text-sm uppercase text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+          </div>
+          <div>
+            <label for="newWineryRegion" class="block text-xs font-semibold text-vinnero-ink mb-1">Região *</label>
+            <input id="newWineryRegion" type="text" required placeholder="Serra Gaúcha" class="w-full h-11 px-3.5 rounded-xl bg-vinnero-surface border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+          </div>
+          <div>
+            <label for="newWineryCity" class="block text-xs font-semibold text-vinnero-ink mb-1">Cidade *</label>
+            <input id="newWineryCity" type="text" required placeholder="Garibaldi" class="w-full h-11 px-3.5 rounded-xl bg-vinnero-surface border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+          </div>
+          <div>
+            <label for="newWineryPlan" class="block text-xs font-semibold text-vinnero-ink mb-1">Plano</label>
+            <select id="newWineryPlan" class="w-full h-11 px-3 rounded-xl bg-vinnero-surface border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss">
+              <option value="free">Plano Presença (free)</option>
+              <option value="vitrine">Plano Vitrine (vitrine)</option>
+              <option value="ecossistema">Plano Ecossistema (ecossistema)</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="inline-flex items-center gap-2 cursor-pointer text-xs font-semibold text-vinnero-ink">
+          <input id="newWineryFounder" type="checkbox" class="w-4 h-4 accent-vinnero-terracotta rounded">
+          <span>Marcar como Vinícola Fundadora</span>
+        </label>
+
+        <div class="pt-2 flex items-center justify-end gap-2.5">
+          <button id="cancelNewWineryBtn" type="button" class="px-4 py-2.5 rounded-xl border border-vinnero-sand text-xs font-medium text-vinnero-muted hover:text-vinnero-ink transition">
+            Cancelar
+          </button>
+          <button id="createWinerySubmitBtn" type="submit" class="px-5 py-2.5 rounded-xl bg-vinnero-wine hover:bg-vinnero-wineDark text-white text-xs font-semibold shadow-sm transition disabled:opacity-60">
+            Criar vinícola
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL DE CONFIRMAÇÃO DE EXCLUSÃO ==================== -->
+  <div id="confirmDeleteModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+    <div id="confirmDeleteBackdrop" class="fixed inset-0 bg-black/55 backdrop-blur-sm"></div>
+    <div class="relative z-10 w-full max-w-sm bg-vinnero-surface border border-vinnero-sand rounded-3xl p-6 shadow-2xl space-y-4">
+      <h3 id="confirmDeleteTitle" class="font-editorial text-lg font-semibold text-vinnero-wine">Confirmar exclusão</h3>
+      <p id="confirmDeleteMessage" class="text-xs sm:text-sm text-vinnero-muted leading-relaxed"></p>
+      <div class="flex items-center justify-end gap-2.5 pt-1">
+        <button id="cancelDeleteBtn" type="button" class="px-4 py-2 rounded-xl border border-vinnero-sand text-xs font-medium text-vinnero-muted hover:text-vinnero-ink transition">
+          Cancelar
+        </button>
+        <button id="confirmDeleteBtn" type="button" class="px-4 py-2 rounded-xl bg-vinnero-wine hover:bg-vinnero-wineDark text-white text-xs font-semibold transition">
+          Excluir
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="vinneroToast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 translate-y-24 opacity-0 pointer-events-none transition-all duration-300">
+    <div class="bg-vinnero-ink text-vinnero-alabaster text-xs font-medium px-4 py-2.5 rounded-full shadow-lg whitespace-nowrap">
+      <span id="vinneroToastText"></span>
+    </div>
+  </div>
+
+  <script src="/assets/js/supabase.js"></script>
+  <script src="/assets/js/admin.js"></script>
+</body>
+</html>
