@@ -18,6 +18,7 @@
     user: null,
     isSuperAdmin: false,
     wineries: [],
+    regions: [],
     currentWinery: null,
     wines: [],
     representatives: [],
@@ -39,11 +40,24 @@
     els.noWineryUid = document.getElementById('noWineryUid');
     els.adminAppView = document.getElementById('adminAppView');
 
+    els.authHeading = document.getElementById('authHeading');
+    els.authSubtitle = document.getElementById('authSubtitle');
+    els.authTabLogin = document.getElementById('authTabLogin');
+    els.authTabSignup = document.getElementById('authTabSignup');
+
     els.loginForm = document.getElementById('loginForm');
     els.loginEmail = document.getElementById('loginEmail');
     els.loginPassword = document.getElementById('loginPassword');
     els.loginErrorMsg = document.getElementById('loginErrorMsg');
     els.loginSubmitBtn = document.getElementById('loginSubmitBtn');
+
+    els.signupForm = document.getElementById('signupForm');
+    els.signupEmail = document.getElementById('signupEmail');
+    els.signupPassword = document.getElementById('signupPassword');
+    els.signupPasswordConfirm = document.getElementById('signupPasswordConfirm');
+    els.signupErrorMsg = document.getElementById('signupErrorMsg');
+    els.signupSuccessMsg = document.getElementById('signupSuccessMsg');
+    els.signupSubmitBtn = document.getElementById('signupSubmitBtn');
 
     els.superAdminBar = document.getElementById('superAdminBar');
     els.superAdminWinerySelect = document.getElementById('superAdminWinerySelect');
@@ -100,16 +114,39 @@
     els.profileCoverUrl = document.getElementById('profileCoverUrl');
     els.profileName = document.getElementById('profileName');
     els.profileSlug = document.getElementById('profileSlug');
+    els.profileProfileType = document.getElementById('profileProfileType');
     els.profileState = document.getElementById('profileState');
+    els.profileRegionId = document.getElementById('profileRegionId');
+    els.openNewRegionModalBtn = document.getElementById('openNewRegionModalBtn');
     els.profileRegion = document.getElementById('profileRegion');
+    els.selectedRegionHistoryPreview = document.getElementById('selectedRegionHistoryPreview');
     els.profileCity = document.getElementById('profileCity');
     els.profileWhatsappSales = document.getElementById('profileWhatsappSales');
+    els.profileGrapes = document.getElementById('profileGrapes');
+    els.profileNearestCity = document.getElementById('profileNearestCity');
     els.profileBio = document.getElementById('profileBio');
-    els.profileAcceptsVisits = document.getElementById('profileAcceptsVisits');
+    els.profileLocationNotes = document.getElementById('profileLocationNotes');
+
+    // Checklist Enoturismo (experience_details)
+    els.expOpenForVisits = document.getElementById('expOpenForVisits');
+    els.expRequiresReservation = document.getElementById('expRequiresReservation');
+    els.expHasTasting = document.getElementById('expHasTasting');
+    els.expHasRestaurantLunch = document.getElementById('expHasRestaurantLunch');
+    els.expDirectSalesOnsite = document.getElementById('expDirectSalesOnsite');
+    els.expHasPhysicalStore = document.getElementById('expHasPhysicalStore');
+    els.expHasSouvenirs = document.getElementById('expHasSouvenirs');
+    els.expHasOwnHotel = document.getElementById('expHasOwnHotel');
+    els.expRecommendedStays = document.getElementById('expRecommendedStays');
+
     els.freeTourismNote = document.getElementById('freeTourismNote');
     els.profileWhatsappTourism = document.getElementById('profileWhatsappTourism');
     els.profileMapsUrl = document.getElementById('profileMapsUrl');
     els.profileTourismHours = document.getElementById('profileTourismHours');
+
+    // Integração Ecossistema Vinnero
+    els.profileCustomDomain = document.getElementById('profileCustomDomain');
+    els.profileOwnRestaurantUrl = document.getElementById('profileOwnRestaurantUrl');
+
     els.superAdminProfileSection = document.getElementById('superAdminProfileSection');
     els.profilePlan = document.getElementById('profilePlan');
     els.profileOwnerId = document.getElementById('profileOwnerId');
@@ -172,6 +209,17 @@
     els.newWineryPlan = document.getElementById('newWineryPlan');
     els.newWineryFounder = document.getElementById('newWineryFounder');
     els.createWinerySubmitBtn = document.getElementById('createWinerySubmitBtn');
+
+    // Modal Nova Região (wine_regions)
+    els.newRegionModal = document.getElementById('newRegionModal');
+    els.newRegionBackdrop = document.getElementById('newRegionBackdrop');
+    els.closeNewRegionBtn = document.getElementById('closeNewRegionBtn');
+    els.cancelNewRegionBtn = document.getElementById('cancelNewRegionBtn');
+    els.newRegionForm = document.getElementById('newRegionForm');
+    els.newRegionName = document.getElementById('newRegionName');
+    els.newRegionState = document.getElementById('newRegionState');
+    els.newRegionHistory = document.getElementById('newRegionHistory');
+    els.createRegionSubmitBtn = document.getElementById('createRegionSubmitBtn');
 
     // Modal Confirmar Exclusão
     els.confirmDeleteModal = document.getElementById('confirmDeleteModal');
@@ -296,11 +344,49 @@
     }
   }
 
+  async function loadWineRegions() {
+    var supabase = window.VinneroSupabase.getClient();
+    var res = await supabase
+      .from('wine_regions')
+      .select('id, name, state, history')
+      .order('name', { ascending: true });
+    if (!res.error && Array.isArray(res.data)) {
+      state.regions = res.data;
+    }
+  }
+
+  function renderRegionsSelect(selectedId) {
+    var html = '<option value="">Selecione uma região cadastrada...</option>';
+    state.regions.forEach(function (r) {
+      var label = r.name + (r.state ? ' (' + r.state + ')' : '');
+      var sel = selectedId && r.id === selectedId ? ' selected' : '';
+      html += '<option value="' + UI.escapeHtml(r.id) + '"' + sel + '>' + UI.escapeHtml(label) + '</option>';
+    });
+    els.profileRegionId.innerHTML = html;
+    updateRegionHistoryPreview();
+  }
+
+  function updateRegionHistoryPreview() {
+    var regionId = els.profileRegionId.value;
+    var found = state.regions.find(function (r) { return r.id === regionId; });
+    if (found && found.history && found.history.trim()) {
+      els.selectedRegionHistoryPreview.textContent = found.history.trim();
+      els.selectedRegionHistoryPreview.classList.remove('hidden');
+    } else {
+      els.selectedRegionHistoryPreview.textContent = '';
+      els.selectedRegionHistoryPreview.classList.add('hidden');
+    }
+  }
+
   async function bootstrapAdminWorkspace(preferredWineryId) {
     var supabase = window.VinneroSupabase.getClient();
 
-    // Verifica se o usuário é Super Admin Vinnero
-    var superRes = await supabase.rpc('is_vinnero_super_admin');
+    // Verifica se o usuário é Super Admin Vinnero e carrega regiões em paralelo
+    var initialResults = await Promise.all([
+      supabase.rpc('is_vinnero_super_admin'),
+      loadWineRegions()
+    ]);
+    var superRes = initialResults[0];
     state.isSuperAdmin = Boolean(!superRes.error && superRes.data === true);
 
     var query = supabase.from('wineries').select('*').order('name', { ascending: true });
@@ -454,10 +540,14 @@
         ? 'Todos disponíveis'
         : outOfStockCount + (outOfStockCount === 1 ? ' esgotado' : ' esgotados');
 
-    els.statTourismStatus.textContent = w.accepts_visits ? 'Aberta' : 'Fechada';
+    var expDash = w.experience_details && typeof w.experience_details === 'object' ? w.experience_details : {};
+    var isOpenVisits =
+      typeof expDash.open_for_visits === 'boolean' ? expDash.open_for_visits : Boolean(w.accepts_visits);
+
+    els.statTourismStatus.textContent = isOpenVisits ? 'Aberta' : 'Fechada';
     els.statTourismHint.textContent = paid
-      ? (w.accepts_visits ? 'Agendamento WhatsApp ativo' : 'Ative em Perfil & Enoturismo')
-      : 'Exibindo apenas cidade/região';
+      ? (isOpenVisits ? 'Agendamento WhatsApp ativo' : 'Ative em Perfil & Enoturismo')
+      : 'Exibindo selos básicos';
 
     els.statRepsCount.textContent = String(state.representatives.length);
     els.statRepsHint.textContent = paid
@@ -711,16 +801,43 @@
 
     els.profileName.value = w.name || '';
     els.profileSlug.value = w.slug || '';
+    els.profileProfileType.value = w.profile_type || '';
     els.profileState.value = w.state || '';
     els.profileRegion.value = w.region || '';
     els.profileCity.value = w.city || '';
     els.profileWhatsappSales.value = w.whatsapp_sales || '';
-    els.profileBio.value = w.bio || '';
 
-    els.profileAcceptsVisits.checked = Boolean(w.accepts_visits);
+    var grapesList = UI.parseGrapes(w.grapes);
+    els.profileGrapes.value = grapesList.join(', ');
+    els.profileNearestCity.value = w.nearest_city || '';
+    els.profileBio.value = w.bio || '';
+    els.profileLocationNotes.value = w.location_notes || '';
+
+    // Seletor de Região (wine_regions)
+    renderRegionsSelect(w.region_id || '');
+
+    // Checklist Enoturismo (experience_details)
+    var exp = w.experience_details && typeof w.experience_details === 'object' ? w.experience_details : {};
+    var openVisits =
+      typeof exp.open_for_visits === 'boolean' ? exp.open_for_visits : Boolean(w.accepts_visits);
+
+    els.expOpenForVisits.checked = openVisits;
+    els.expRequiresReservation.checked = Boolean(exp.requires_reservation);
+    els.expHasTasting.checked = Boolean(exp.has_tasting);
+    els.expHasRestaurantLunch.checked = Boolean(exp.has_restaurant_lunch);
+    els.expDirectSalesOnsite.checked = Boolean(exp.direct_sales_onsite);
+    els.expHasPhysicalStore.checked = Boolean(exp.has_physical_store);
+    els.expHasSouvenirs.checked = Boolean(exp.has_souvenirs);
+    els.expHasOwnHotel.checked = Boolean(exp.has_own_hotel);
+    els.expRecommendedStays.value = typeof exp.recommended_stays === 'string' ? exp.recommended_stays : '';
+
     els.profileWhatsappTourism.value = w.whatsapp_tourism || '';
     els.profileMapsUrl.value = w.maps_url || '';
     els.profileTourismHours.value = w.tourism_hours || '';
+
+    // Ecossistema Vinnero
+    els.profileCustomDomain.value = w.custom_domain || '';
+    els.profileOwnRestaurantUrl.value = w.own_restaurant_url || '';
 
     els.freeTourismNote.classList.toggle('hidden', UI.isPaidPlan(w.plan));
 
@@ -743,20 +860,52 @@
     }
     els.profileSlug.value = cleanSlug;
 
+    var selectedRegionId = els.profileRegionId.value.trim() || null;
+    var regionName = els.profileRegion.value.trim();
+    if (!regionName && selectedRegionId) {
+      var foundReg = state.regions.find(function (r) { return r.id === selectedRegionId; });
+      if (foundReg) regionName = foundReg.name;
+    }
+    if (!regionName) {
+      UI.showToast('Selecione ou informe o nome da região vitivinícola.');
+      return;
+    }
+
+    var openForVisits = els.expOpenForVisits.checked;
+    var experienceDetails = {
+      open_for_visits: openForVisits,
+      requires_reservation: els.expRequiresReservation.checked,
+      has_tasting: els.expHasTasting.checked,
+      has_restaurant_lunch: els.expHasRestaurantLunch.checked,
+      direct_sales_onsite: els.expDirectSalesOnsite.checked,
+      has_physical_store: els.expHasPhysicalStore.checked,
+      has_souvenirs: els.expHasSouvenirs.checked,
+      has_own_hotel: els.expHasOwnHotel.checked,
+      recommended_stays: els.expRecommendedStays.value.trim()
+    };
+
     var payload = {
       name: els.profileName.value.trim(),
       slug: cleanSlug,
+      profile_type: els.profileProfileType.value.trim() || null,
       state: els.profileState.value.trim().toUpperCase(),
-      region: els.profileRegion.value.trim(),
+      region_id: selectedRegionId,
+      region: regionName,
       city: els.profileCity.value.trim(),
+      grapes: UI.parseGrapes(els.profileGrapes.value),
+      nearest_city: els.profileNearestCity.value.trim() || null,
       bio: els.profileBio.value.trim() || null,
+      location_notes: els.profileLocationNotes.value.trim() || null,
       logo_url: els.profileLogoUrl.value.trim() || null,
       cover_url: els.profileCoverUrl.value.trim() || null,
       whatsapp_sales: els.profileWhatsappSales.value.trim() || null,
-      accepts_visits: els.profileAcceptsVisits.checked,
+      accepts_visits: openForVisits,
+      experience_details: experienceDetails,
       whatsapp_tourism: els.profileWhatsappTourism.value.trim() || null,
       tourism_hours: els.profileTourismHours.value.trim() || null,
-      maps_url: els.profileMapsUrl.value.trim() || null
+      maps_url: els.profileMapsUrl.value.trim() || null,
+      custom_domain: els.profileCustomDomain.value.trim() || null,
+      own_restaurant_url: els.profileOwnRestaurantUrl.value.trim() || null
     };
 
     if (state.isSuperAdmin) {
@@ -797,6 +946,61 @@
     } finally {
       els.saveProfileBtn.disabled = false;
       els.saveProfileBtn.textContent = 'Salvar alterações';
+    }
+  }
+
+  /* ==================== CADASTRAR NOVA REGIÃO (wine_regions) ==================== */
+  function openNewRegionModal() {
+    els.newRegionForm.reset();
+    if (els.profileState.value.trim()) {
+      els.newRegionState.value = els.profileState.value.trim().toUpperCase();
+    }
+    els.newRegionModal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeNewRegionModal() {
+    els.newRegionModal.classList.add('hidden');
+    document.body.style.overflow = '';
+  }
+
+  async function createNewRegion(e) {
+    e.preventDefault();
+    var name = els.newRegionName.value.trim();
+    var uf = els.newRegionState.value.trim().toUpperCase();
+    var history = els.newRegionHistory.value.trim() || null;
+
+    if (!name || !uf) {
+      UI.showToast('Informe o nome da região e o estado (UF).');
+      return;
+    }
+
+    els.createRegionSubmitBtn.disabled = true;
+    els.createRegionSubmitBtn.textContent = 'Salvando...';
+
+    try {
+      var supabase = window.VinneroSupabase.getClient();
+      var res = await supabase
+        .from('wine_regions')
+        .insert([{ name: name, state: uf, history: history }])
+        .select()
+        .single();
+
+      if (res.error) throw res.error;
+
+      await loadWineRegions();
+      renderRegionsSelect(res.data.id);
+      els.profileRegion.value = res.data.name;
+      if (!els.profileState.value.trim() && res.data.state) {
+        els.profileState.value = res.data.state;
+      }
+      closeNewRegionModal();
+      UI.showToast('Região "' + res.data.name + '" cadastrada! Clique em Salvar alterações.');
+    } catch (err) {
+      UI.showToast(err && err.message ? err.message : 'Erro ao cadastrar região.');
+    } finally {
+      els.createRegionSubmitBtn.disabled = false;
+      els.createRegionSubmitBtn.textContent = 'Cadastrar região';
     }
   }
 
@@ -1010,6 +1214,41 @@
     if (els.adminBrandLink) els.adminBrandLink.href = dirUrl;
     if (els.headerDirectoryLink) els.headerDirectoryLink.href = dirUrl;
 
+    // Alternador Entrar / Criar conta
+    function setAuthTab(mode) {
+      var isSignup = mode === 'signup';
+      els.loginForm.classList.toggle('hidden', isSignup);
+      els.signupForm.classList.toggle('hidden', !isSignup);
+      els.loginErrorMsg.classList.add('hidden');
+      els.signupErrorMsg.classList.add('hidden');
+      els.signupSuccessMsg.classList.add('hidden');
+
+      els.authTabLogin.setAttribute('aria-selected', String(!isSignup));
+      els.authTabSignup.setAttribute('aria-selected', String(isSignup));
+      els.authTabLogin.className = !isSignup
+        ? 'py-2 rounded-xl text-xs font-semibold bg-vinnero-surface text-vinnero-wine shadow-sm transition'
+        : 'py-2 rounded-xl text-xs font-medium text-vinnero-muted hover:text-vinnero-ink transition';
+      els.authTabSignup.className = isSignup
+        ? 'py-2 rounded-xl text-xs font-semibold bg-vinnero-surface text-vinnero-wine shadow-sm transition'
+        : 'py-2 rounded-xl text-xs font-medium text-vinnero-muted hover:text-vinnero-ink transition';
+
+      if (els.authHeading) {
+        els.authHeading.textContent = isSignup ? 'Criar Conta' : 'Acesso da Vinícola';
+      }
+      if (els.authSubtitle) {
+        els.authSubtitle.textContent = isSignup
+          ? 'Crie seu login com e-mail e senha para acessar o painel administrativo da Vinnero.'
+          : 'Entre com seu e-mail e senha cadastrados na Vinnero para gerenciar seus rótulos, enoturismo e representantes B2B.';
+      }
+    }
+
+    if (els.authTabLogin) {
+      els.authTabLogin.addEventListener('click', function () { setAuthTab('login'); });
+    }
+    if (els.authTabSignup) {
+      els.authTabSignup.addEventListener('click', function () { setAuthTab('signup'); });
+    }
+
     // Login
     els.loginForm.addEventListener('submit', async function (e) {
       e.preventDefault();
@@ -1033,6 +1272,65 @@
       } finally {
         els.loginSubmitBtn.disabled = false;
         els.loginSubmitBtn.textContent = 'Entrar no painel';
+      }
+    });
+
+    // Criar conta (Supabase Auth signUp)
+    els.signupForm.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      els.signupErrorMsg.classList.add('hidden');
+      els.signupSuccessMsg.classList.add('hidden');
+
+      var email = els.signupEmail.value.trim();
+      var password = els.signupPassword.value;
+      var confirm = els.signupPasswordConfirm.value;
+
+      if (password.length < 6) {
+        els.signupErrorMsg.textContent = 'A senha deve ter pelo menos 6 caracteres.';
+        els.signupErrorMsg.classList.remove('hidden');
+        return;
+      }
+      if (password !== confirm) {
+        els.signupErrorMsg.textContent = 'As senhas não coincidem.';
+        els.signupErrorMsg.classList.remove('hidden');
+        return;
+      }
+
+      els.signupSubmitBtn.disabled = true;
+      els.signupSubmitBtn.textContent = 'Criando conta...';
+
+      try {
+        var supabase = window.VinneroSupabase.getClient();
+        var res = await supabase.auth.signUp({
+          email: email,
+          password: password,
+          options: {
+            emailRedirectTo: window.location.origin + '/admin/vinicola'
+          }
+        });
+        if (res.error) throw res.error;
+
+        if (res.data && res.data.session && res.data.user) {
+          // Confirmação de e-mail desligada: já entra automaticamente
+          state.user = res.data.user;
+          UI.showToast('Conta criada com sucesso!');
+          await bootstrapAdminWorkspace();
+        } else {
+          // Confirmação de e-mail ativada no Supabase
+          els.signupSuccessMsg.textContent =
+            'Conta criada! Verifique sua caixa de entrada (' +
+            email +
+            ') para confirmar o e-mail e depois faça login na aba Entrar.';
+          els.signupSuccessMsg.classList.remove('hidden');
+          els.signupForm.reset();
+        }
+      } catch (err) {
+        els.signupErrorMsg.textContent =
+          err && err.message ? err.message : 'Não foi possível criar a conta.';
+        els.signupErrorMsg.classList.remove('hidden');
+      } finally {
+        els.signupSubmitBtn.disabled = false;
+        els.signupSubmitBtn.textContent = 'Criar conta';
       }
     });
 
@@ -1134,6 +1432,23 @@
         : UI.getFallbackCoverSvg(state.currentWinery ? state.currentWinery.name : 'V');
     });
 
+    els.profileRegionId.addEventListener('change', function () {
+      var selected = state.regions.find(function (r) { return r.id === els.profileRegionId.value; });
+      if (selected) {
+        els.profileRegion.value = selected.name;
+        if (!els.profileState.value.trim() && selected.state) {
+          els.profileState.value = selected.state;
+        }
+      }
+      updateRegionHistoryPreview();
+    });
+
+    els.openNewRegionModalBtn.addEventListener('click', openNewRegionModal);
+    els.closeNewRegionBtn.addEventListener('click', closeNewRegionModal);
+    els.cancelNewRegionBtn.addEventListener('click', closeNewRegionModal);
+    els.newRegionBackdrop.addEventListener('click', closeNewRegionModal);
+    els.newRegionForm.addEventListener('submit', createNewRegion);
+
     els.profileForm.addEventListener('submit', saveProfileForm);
 
     // Rótulos
@@ -1215,6 +1530,7 @@
         if (!els.wineModal.classList.contains('hidden')) closeWineModal();
         if (!els.repModal.classList.contains('hidden')) closeRepModal();
         if (!els.newWineryModal.classList.contains('hidden')) closeNewWineryModal();
+        if (!els.newRegionModal.classList.contains('hidden')) closeNewRegionModal();
         if (!els.confirmDeleteModal.classList.contains('hidden')) closeConfirmDelete();
       }
     });
