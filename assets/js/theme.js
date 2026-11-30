@@ -142,6 +142,30 @@ window.VinneroUI = (function () {
     }
   }
 
+  function parseGrapes(input) {
+    var rawList = [];
+    if (Array.isArray(input)) {
+      rawList = input;
+    } else if (typeof input === 'string' && input.trim()) {
+      rawList = input.split(/[,;/\n]+/);
+    }
+    var seen = {};
+    var out = [];
+    rawList.forEach(function (item) {
+      String(item || '')
+        .split(/[,;/]+/)
+        .forEach(function (part) {
+          var clean = part.trim();
+          var key = normalizeText(clean);
+          if (clean && !seen[key]) {
+            seen[key] = true;
+            out.push(clean);
+          }
+        });
+    });
+    return out;
+  }
+
   function getFallbackCoverSvg(name) {
     var label = escapeHtml((name || 'Vinnero').slice(0, 2).toUpperCase());
     return (
@@ -227,6 +251,7 @@ window.VinneroUI = (function () {
     planLabel: planLabel,
     isPaidPlan: isPaidPlan,
     isValidHttpUrl: isValidHttpUrl,
+    parseGrapes: parseGrapes,
     getFallbackCoverSvg: getFallbackCoverSvg,
     getFallbackLogoSvg: getFallbackLogoSvg,
     getFallbackWineSvg: getFallbackWineSvg,
