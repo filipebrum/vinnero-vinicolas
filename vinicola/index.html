@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Vinnero Vinícolas — Descubra Vinícolas Brasileiras</title>
+  <meta name="description" content="Explore vinícolas brasileiras por região, uva e enoturismo. Compre direto do produtor pelo WhatsApp na curadoria Vinnero.">
+  <meta name="theme-color" content="#F9F6F0">
+
+  <!-- Favicon Vinnero -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='110' fill='%234A0D17'/%3E%3Cg stroke='%23F9F6F0' fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M210 135 L258 135 L228 85 L168 76 Z' stroke-width='14'/%3E%3Cpath d='M258 135 C278 108, 308 96, 344 82' stroke-width='14'/%3E%3Ccircle cx='182' cy='224' r='42' stroke-width='14'/%3E%3Ccircle cx='312' cy='224' r='42' stroke-width='14'/%3E%3Ccircle cx='247' cy='236' r='40' stroke-width='14'/%3E%3Ccircle cx='214' cy='314' r='42' stroke-width='14'/%3E%3Ccircle cx='288' cy='314' r='42' stroke-width='14'/%3E%3Ccircle cx='251' cy='392' r='42' stroke-width='14'/%3E%3C/g%3E%3C/svg%3E">
+
+  <!-- Tipografia Oficial Vinnero -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@300;400;500;600;700&family=Montserrat:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="/assets/js/theme.js"></script>
+  <link rel="stylesheet" href="/assets/css/wineries.css">
+</head>
+<body class="v-paper-bg text-vinnero-ink min-h-screen flex flex-col selection:bg-vinnero-wine selection:text-white">
+
+  <!-- ==================== HEADER ==================== -->
+  <header class="v-header sticky top-0 z-30 bg-vinnero-alabaster/95 backdrop-blur-md border-b border-vinnero-sand">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <a href="/vinicolas" id="brandHomeLink" class="flex items-center gap-2.5 group">
+        <span class="w-9 h-9 rounded-xl bg-vinnero-wine text-vinnero-alabaster flex items-center justify-center shrink-0 shadow-sm">
+          <svg class="w-5 h-5" viewBox="0 0 120 140" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M42 35 L58 35 L48 18 L26 15 Z" stroke-width="5"/>
+            <path d="M58 35 C65 26, 75 22, 88 17" stroke-width="5"/>
+            <circle cx="58" cy="38" r="3.2" fill="currentColor"/>
+            <circle cx="54" cy="51" r="3.2" fill="currentColor"/>
+            <path d="M58 38 L54 51" stroke-width="5"/>
+            <circle cx="34" cy="65" r="14" stroke-width="5"/>
+            <circle cx="76" cy="65" r="14" stroke-width="5"/>
+            <circle cx="55" cy="69" r="13.5" stroke-width="5"/>
+            <circle cx="44" cy="95" r="14" stroke-width="5"/>
+            <circle cx="68" cy="95" r="14" stroke-width="5"/>
+            <circle cx="56" cy="122" r="14" stroke-width="5"/>
+          </svg>
+        </span>
+        <span class="leading-none">
+          <span class="font-brand text-base sm:text-lg font-bold tracking-[0.16em] text-vinnero-wine block">VINNERO</span>
+          <span class="text-[10px] uppercase tracking-[0.2em] text-vinnero-moss font-semibold block mt-0.5">Vinícolas</span>
+        </span>
+      </a>
+
+      <nav class="flex items-center gap-2">
+        <a id="adminPortalLink" href="/admin/vinicola" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-vinnero-muted hover:text-vinnero-wine border border-vinnero-sand hover:border-vinnero-sandDark bg-vinnero-surface/80 transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"/>
+          </svg>
+          <span>Área da Vinícola</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ==================== CONTEÚDO PRINCIPAL ==================== -->
+  <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-7 sm:pt-10 pb-16">
+
+    <!-- Intro editorial enxuta -->
+    <section class="mb-7 sm:mb-9">
+      <p class="text-[11px] uppercase tracking-[0.22em] text-vinnero-moss font-semibold mb-2">
+        Curadoria de Produtores
+      </p>
+      <h1 class="font-editorial text-2xl sm:text-4xl font-semibold text-vinnero-wine tracking-tight leading-tight">
+        Vinícolas &amp; Terroirs
+      </h1>
+      <p class="text-sm sm:text-[15px] text-vinnero-muted mt-2 max-w-2xl leading-relaxed">
+        Descubra produtores selecionados, explore rótulos por uva ou região e conecte-se diretamente com a vinícola para compra ou enoturismo.
+      </p>
+    </section>
+
+    <!-- Barra de Busca e Filtros -->
+    <section aria-label="Filtros do diretório" class="bg-vinnero-surface border border-vinnero-sand rounded-2xl p-3.5 sm:p-4 shadow-sm mb-6">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+        <!-- Campo de Busca -->
+        <div class="md:col-span-5 relative">
+          <label for="searchInput" class="sr-only">Buscar por vinícola ou uva</label>
+          <svg class="w-4 h-4 text-vinnero-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+          </svg>
+          <input
+            id="searchInput"
+            type="search"
+            placeholder="Buscar por vinícola ou uva (ex.: Merlot, Syrah)..."
+            autocomplete="off"
+            class="w-full h-11 pl-10 pr-4 rounded-xl bg-vinnero-alabaster border border-vinnero-sand text-sm text-vinnero-ink placeholder:text-vinnero-muted/75 focus:outline-none focus:border-vinnero-moss transition"
+          >
+        </div>
+
+        <!-- Filtro Estado / Região -->
+        <div class="md:col-span-4">
+          <label for="regionSelect" class="sr-only">Filtrar por Estado ou Região</label>
+          <select
+            id="regionSelect"
+            class="w-full h-11 px-3.5 rounded-xl bg-vinnero-alabaster border border-vinnero-sand text-sm text-vinnero-ink focus:outline-none focus:border-vinnero-moss transition"
+          >
+            <option value="">Todos os Estados e Regiões</option>
+          </select>
+        </div>
+
+        <!-- Toggle Aberta para Visitação -->
+        <div class="md:col-span-3 flex items-center md:justify-end">
+          <label for="visitsToggle" class="w-full md:w-auto inline-flex items-center justify-between md:justify-start gap-2.5 h-11 px-3.5 rounded-xl bg-vinnero-alabaster border border-vinnero-sand cursor-pointer select-none hover:border-vinnero-moss/50 transition">
+            <span class="text-xs sm:text-[13px] font-medium text-vinnero-ink">Aberta para visitação</span>
+            <span class="relative inline-flex items-center">
+              <input id="visitsToggle" type="checkbox" class="sr-only peer">
+              <span class="w-9 h-5 bg-vinnero-sandDark/70 rounded-full peer peer-checked:bg-vinnero-moss transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-4 after:h-4 after:rounded-full after:bg-white after:shadow-sm after:transition-transform peer-checked:after:translate-x-4"></span>
+            </span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Rodapé discreto da barra de filtros -->
+      <div class="mt-3 pt-2.5 border-t border-vinnero-sand/60 flex items-center justify-between gap-2 text-xs text-vinnero-muted">
+        <span id="resultsCount">Carregando vinícolas...</span>
+        <button id="clearFiltersBtn" type="button" class="hidden text-vinnero-wine font-medium hover:underline">
+          Limpar filtros
+        </button>
+      </div>
+    </section>
+
+    <!-- Estado de Erro -->
+    <div id="directoryError" class="hidden bg-vinnero-terracottaSoft border border-vinnero-terracotta/30 rounded-2xl p-5 text-sm text-vinnero-ink mb-6">
+      <p class="font-semibold text-vinnero-wine">Não foi possível carregar o diretório agora.</p>
+      <p id="directoryErrorDetail" class="text-xs text-vinnero-muted mt-1"></p>
+      <button id="retryLoadBtn" type="button" class="mt-3 px-4 py-2 rounded-xl bg-vinnero-wine text-white text-xs font-semibold hover:bg-vinnero-wineDark transition">
+        Tentar novamente
+      </button>
+    </div>
+
+    <!-- Skeletons de Carregamento -->
+    <div id="directorySkeleton" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div class="bg-vinnero-surface border border-vinnero-sand rounded-2xl overflow-hidden">
+        <div class="h-44 v-skeleton"></div>
+        <div class="p-4 space-y-2.5">
+          <div class="h-3 w-28 rounded v-skeleton"></div>
+          <div class="h-5 w-48 rounded v-skeleton"></div>
+          <div class="h-3 w-36 rounded v-skeleton"></div>
+        </div>
+      </div>
+      <div class="bg-vinnero-surface border border-vinnero-sand rounded-2xl overflow-hidden">
+        <div class="h-44 v-skeleton"></div>
+        <div class="p-4 space-y-2.5">
+          <div class="h-3 w-24 rounded v-skeleton"></div>
+          <div class="h-5 w-44 rounded v-skeleton"></div>
+          <div class="h-3 w-32 rounded v-skeleton"></div>
+        </div>
+      </div>
+      <div class="bg-vinnero-surface border border-vinnero-sand rounded-2xl overflow-hidden hidden lg:block">
+        <div class="h-44 v-skeleton"></div>
+        <div class="p-4 space-y-2.5">
+          <div class="h-3 w-28 rounded v-skeleton"></div>
+          <div class="h-5 w-40 rounded v-skeleton"></div>
+          <div class="h-3 w-36 rounded v-skeleton"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Grid de Vinícolas -->
+    <section id="wineriesGrid" aria-label="Lista de vinícolas" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></section>
+
+    <!-- Estado Vazio -->
+    <div id="directoryEmpty" class="hidden bg-vinnero-surface border border-vinnero-sand rounded-2xl px-6 py-12 text-center">
+      <div class="w-11 h-11 rounded-full bg-vinnero-sandLight text-vinnero-moss mx-auto flex items-center justify-center mb-3">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+        </svg>
+      </div>
+      <h2 class="font-editorial text-lg font-semibold text-vinnero-wine">Nenhuma vinícola encontrada</h2>
+      <p class="text-xs sm:text-sm text-vinnero-muted mt-1 max-w-md mx-auto">
+        Tente buscar por outra uva, ajustar o filtro de região ou desmarcar a opção de visitação.
+      </p>
+      <button id="emptyResetBtn" type="button" class="mt-4 px-4 py-2 rounded-xl bg-vinnero-moss text-white text-xs font-semibold hover:bg-vinnero-mossDark transition">
+        Ver todas as vinícolas
+      </button>
+    </div>
+
+  </main>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="border-t border-vinnero-sand bg-vinnero-alabaster/80 py-6 v-safe-bottom">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-vinnero-muted">
+      <p>Vinnero Vinícolas • Beba com moderação. Venda proibida para menores de 18 anos.</p>
+      <a id="footerAdminLink" href="/admin/vinicola" class="hover:text-vinnero-wine transition">Acesso para vinícolas</a>
+    </div>
+  </footer>
+
+  <!-- Toast -->
+  <div id="vinneroToast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 translate-y-24 opacity-0 pointer-events-none transition-all duration-300">
+    <div class="bg-vinnero-ink text-vinnero-alabaster text-xs font-medium px-4 py-2.5 rounded-full shadow-lg whitespace-nowrap">
+      <span id="vinneroToastText"></span>
+    </div>
+  </div>
+
+  <script src="/assets/js/supabase.js"></script>
+  <script src="/assets/js/directory.js"></script>
+</body>
+</html>
